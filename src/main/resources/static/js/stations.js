@@ -1,13 +1,28 @@
 const state = {
     stations: [],
-    filteredStations: []
+    filteredStations: [],
+    currentPage: 1
+};
+
+const PAGE_SIZE = 20;
+
+const MAIN_BRAND_FILTERS = {
+    repsol: ["repsol"],
+    moeve: ["moeve", "cepsa"],
+    bp: ["bp"],
+    galp: ["galp"]
 };
 
 const elements = {
     refreshButton: document.querySelector("#refreshButton"),
     searchInput: document.querySelector("#searchInput"),
     municipalityFilter: document.querySelector("#municipalityFilter"),
+    brandFilter: document.querySelector("#brandFilter"),
     fuelSort: document.querySelector("#fuelSort"),
+    paginationBar: document.querySelector("#paginationBar"),
+    paginationSummary: document.querySelector("#paginationSummary"),
+    previousPageButton: document.querySelector("#previousPageButton"),
+    nextPageButton: document.querySelector("#nextPageButton"),
     statusPanel: document.querySelector("#statusPanel"),
     tableBody: document.querySelector("#stationsTableBody"),
     totalStations: document.querySelector("#totalStations"),
@@ -19,7 +34,10 @@ document.addEventListener("DOMContentLoaded", () => {
     elements.refreshButton.addEventListener("click", loadStations);
     elements.searchInput.addEventListener("input", applyFilters);
     elements.municipalityFilter.addEventListener("change", applyFilters);
+    elements.brandFilter.addEventListener("change", applyFilters);
     elements.fuelSort.addEventListener("change", applyFilters);
+    elements.previousPageButton.addEventListener("click", () => changePage(-1));
+    elements.nextPageButton.addEventListener("click", () => changePage(1));
     elements.tableBody.addEventListener("click", openStationDetail);
 
     loadStations();
@@ -43,7 +61,8 @@ async function loadStations() {
     } catch (error) {
         state.stations = [];
         state.filteredStations = [];
-        renderTable([]);
+        state.currentPage = 1;
+        renderPage();
         renderSummary([]);
         showStatus("No se pudieron cargar los datos de estaciones.", true);
     } finally {
@@ -52,8 +71,16 @@ async function loadStations() {
 }
 
 function applyFilters() {
+    state.currentPage = 1;
+    updateFilteredStations();
+    renderSummary(state.filteredStations);
+    renderPage();
+}
+
+function updateFilteredStations() {
     const search = normalize(elements.searchInput.value);
     const municipality = elements.municipalityFilter.value;
+    const brand = elements.brandFilter.value;
     const sortField = elements.fuelSort.value;
 
     let filtered = state.stations.filter((station) => {
@@ -67,8 +94,9 @@ function applyFilters() {
 
         const matchesSearch = !search || searchable.includes(search);
         const matchesMunicipality = !municipality || station.municipality === municipality;
+        const matchesBrand = !brand || getBrandFilterKey(station.brand) === normalize(brand);
 
-        return matchesSearch && matchesMunicipality;
+        return matchesSearch && matchesMunicipality && matchesBrand;
     });
 
     if (sortField !== "none") {
@@ -76,8 +104,68 @@ function applyFilters() {
     }
 
     state.filteredStations = filtered;
-    renderSummary(filtered);
-    renderTable(filtered);
+}
+
+function renderPage() {
+    const totalPages = getTotalPages();
+    state.currentPage = Math.min(state.currentPage, totalPages);
+
+    const startIndex = (state.currentPage - 1) * PAGE_SIZE;
+    const pageStations = state.filteredStations.slice(startIndex, startIndex + PAGE_SIZE);
+
+    renderTable(pageStations);
+    renderPagination();
+}
+
+function renderPagination() {
+    const totalStations = state.filteredStations.length;
+
+    if (totalStations === 0) {
+        elements.paginationBar.classList.add("d-none");
+        elements.paginationSummary.textContent = "";
+        return;
+    }
+
+    const totalPages = getTotalPages();
+    const firstItem = (state.currentPage - 1) * PAGE_SIZE + 1;
+    const lastItem = Math.min(state.currentPage * PAGE_SIZE, totalStations);
+
+    elements.paginationSummary.textContent = `${firstItem}-${lastItem} de ${totalStations} estaciones`;
+    elements.previousPageButton.disabled = state.currentPage <= 1;
+    elements.nextPageButton.disabled = state.currentPage >= totalPages;
+    elements.paginationBar.classList.remove("d-none");
+}
+
+function changePage(direction) {
+    const nextPage = state.currentPage + direction;
+
+    if (nextPage < 1 || nextPage > getTotalPages()) {
+        return;
+    }
+
+    state.currentPage = nextPage;
+    renderPage();
+}
+
+function getTotalPages() {
+    return Math.max(1, Math.ceil(state.filteredStations.length / PAGE_SIZE));
+}
+
+function getBrandFilterKey(brand) {
+    const normalizedBrand = normalize(brand);
+
+    for (const [brandKey, aliases] of Object.entries(MAIN_BRAND_FILTERS)) {
+        if (aliases.some((alias) => matchesBrandAlias(normalizedBrand, alias))) {
+            return brandKey;
+        }
+    }
+
+    return "otros";
+}
+
+function matchesBrandAlias(normalizedBrand, alias) {
+    const escapedAlias = alias.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    return new RegExp(`(^|\\s)${escapedAlias}(\\s|$)`, "i").test(normalizedBrand);
 }
 
 function populateMunicipalities(stations) {

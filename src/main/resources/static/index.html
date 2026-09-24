@@ -46,6 +46,15 @@
             <option value="">Todos los municipios</option>
         </select>
 
+        <select class="form-select" id="brandFilter" aria-label="Marca">
+            <option value="">Todas las marcas</option>
+            <option value="Repsol">Repsol</option>
+            <option value="Moeve">Moeve</option>
+            <option value="BP">BP</option>
+            <option value="Galp">Galp</option>
+            <option value="Otros">Otros</option>
+        </select>
+
         <select class="form-select" id="fuelSort" aria-label="Ordenar por precio">
             <option value="none">Orden original</option>
             <option value="gasoline95E5">Gasolina 95 mas barata</option>
@@ -72,6 +81,20 @@
             </table>
         </div>
     </section>
+
+    <nav class="pagination-bar d-none" id="paginationBar" aria-label="Paginacion de estaciones">
+        <span class="pagination-summary" id="paginationSummary"></span>
+        <div class="pagination-actions">
+            <button class="btn btn-outline-dark icon-action" id="previousPageButton" type="button">
+                <i class="bi bi-chevron-left" aria-hidden="true"></i>
+                <span>Anterior</span>
+            </button>
+            <button class="btn btn-outline-dark icon-action" id="nextPageButton" type="button">
+                <span>Siguiente</span>
+                <i class="bi bi-chevron-right" aria-hidden="true"></i>
+            </button>
+        </div>
+    </nav>
 </main>
 
 <script src="/js/stations.js"></script>
