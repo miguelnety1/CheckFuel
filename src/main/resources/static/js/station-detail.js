@@ -1,6 +1,7 @@
 const elements = {
     title: document.querySelector("#stationTitle"),
     statusPanel: document.querySelector("#statusPanel"),
+    mapActions: document.querySelector("#mapActions"),
     detailGrid: document.querySelector("#detailGrid")
 };
 
@@ -40,6 +41,7 @@ function renderStation(station) {
     elements.title.textContent = station.brand || "Estacion sin rotulo";
     elements.statusPanel.classList.add("d-none");
     elements.detailGrid.classList.remove("d-none");
+    renderMapActions(station);
 
     const fields = [
         ["ID EESS", station.id],
@@ -62,6 +64,34 @@ function renderStation(station) {
             <p class="detail-value">${escapeHtml(formatValue(value))}</p>
         </article>
     `).join("");
+}
+
+function renderMapActions(station) {
+    if (!hasCoordinates(station)) {
+        elements.mapActions.classList.add("d-none");
+        elements.mapActions.innerHTML = "";
+        return;
+    }
+
+    const coordinates = `${station.latitude},${station.longitude}`;
+    const mapUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(coordinates)}`;
+    const directionsUrl = `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(coordinates)}`;
+
+    elements.mapActions.innerHTML = `
+        <a class="btn btn-outline-dark icon-action" href="${mapUrl}" target="_blank" rel="noopener noreferrer">
+            <i class="bi bi-geo-alt" aria-hidden="true"></i>
+            <span>Ver en Google Maps</span>
+        </a>
+        <a class="btn btn-dark icon-action" href="${directionsUrl}" target="_blank" rel="noopener noreferrer">
+            <i class="bi bi-sign-turn-right" aria-hidden="true"></i>
+            <span>Como llegar</span>
+        </a>
+    `;
+    elements.mapActions.classList.remove("d-none");
+}
+
+function hasCoordinates(station) {
+    return Number.isFinite(Number(station.latitude)) && Number.isFinite(Number(station.longitude));
 }
 
 function formatPrice(price) {

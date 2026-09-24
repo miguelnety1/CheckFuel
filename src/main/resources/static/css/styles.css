@@ -114,6 +114,13 @@ h1 {
     background: #f8d7da;
 }
 
+.map-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-bottom: 16px;
+}
+
 .data-panel {
     overflow: hidden;
     border: 1px solid var(--line);
