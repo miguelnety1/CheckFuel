@@ -1,10 +1,12 @@
 const state = {
     stations: [],
     filteredStations: [],
-    currentPage: 1
+    currentPage: 1,
+    userPosition: null
 };
 
 const PAGE_SIZE = 20;
+const NEARBY_STATIONS_LIMIT = 20;
 
 const MAIN_BRAND_FILTERS = {
     repsol: ["repsol"],
@@ -18,6 +20,7 @@ const elements = {
     searchInput: document.querySelector("#searchInput"),
     municipalityFilter: document.querySelector("#municipalityFilter"),
     brandFilter: document.querySelector("#brandFilter"),
+    scopeFilter: document.querySelector("#scopeFilter"),
     fuelSort: document.querySelector("#fuelSort"),
     paginationBar: document.querySelector("#paginationBar"),
     paginationSummary: document.querySelector("#paginationSummary"),
@@ -35,13 +38,77 @@ document.addEventListener("DOMContentLoaded", () => {
     elements.searchInput.addEventListener("input", applyFilters);
     elements.municipalityFilter.addEventListener("change", applyFilters);
     elements.brandFilter.addEventListener("change", applyFilters);
+    elements.scopeFilter.addEventListener("change", applyFilters);
     elements.fuelSort.addEventListener("change", applyFilters);
     elements.previousPageButton.addEventListener("click", () => changePage(-1));
     elements.nextPageButton.addEventListener("click", () => changePage(1));
     elements.tableBody.addEventListener("click", openStationDetail);
 
     loadStations();
+    initializeMap();
 });
+
+let map;
+let userMarker;
+let stationClusterGroup;
+
+function initializeMap() {
+    if (!window.L || !document.querySelector("#map")) {
+        return;
+    }
+
+    map = L.map("map").setView([40.4168, -3.7038], 6);
+
+    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+        maxZoom: 19,
+        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+    }).addTo(map);
+
+    stationClusterGroup = L.markerClusterGroup ? L.markerClusterGroup() : L.layerGroup();
+    map.addLayer(stationClusterGroup);
+
+    setTimeout(() => map.invalidateSize(), 0);
+    centerMapOnUserPosition();
+}
+
+function centerMapOnUserPosition() {
+    if (!map || !navigator.geolocation) {
+        elements.scopeFilter.value = "all";
+        applyFilters();
+        return;
+    }
+
+    navigator.geolocation.getCurrentPosition(
+        ({ coords }) => {
+            const userPosition = [coords.latitude, coords.longitude];
+
+            if (!Number.isFinite(userPosition[0]) || !Number.isFinite(userPosition[1])) {
+                return;
+            }
+
+            state.userPosition = userPosition;
+            map.setView(userPosition, 13);
+
+            if (userMarker) {
+                userMarker.setLatLng(userPosition);
+            } else {
+                userMarker = L.marker(userPosition).addTo(map);
+            }
+
+            applyFilters();
+        },
+        (error) => {
+            console.warn(`Geolocation error (${error.code}): ${error.message}`);
+            elements.scopeFilter.value = "all";
+            applyFilters();
+        },
+        {
+            enableHighAccuracy: true,
+            maximumAge: 60000,
+            timeout: 10000
+        }
+    );
+}
 
 async function loadStations() {
     setLoading(true);
@@ -75,29 +142,43 @@ function applyFilters() {
     updateFilteredStations();
     renderSummary(state.filteredStations);
     renderPage();
+    renderMapMarkers();
 }
 
 function updateFilteredStations() {
     const search = normalize(elements.searchInput.value);
     const municipality = elements.municipalityFilter.value;
     const brand = elements.brandFilter.value;
+    const scope = elements.scopeFilter.value;
     const sortField = elements.fuelSort.value;
 
-    let filtered = state.stations.filter((station) => {
-        const searchable = normalize([
-            station.brand,
-            station.municipality,
-            station.locality,
-            station.address,
-            station.postalCode
-        ].filter(Boolean).join(" "));
+    let filtered = state.stations
+        .map((station) => ({
+            ...station,
+            distanceFromUser: calculateDistanceFromUser(station)
+        }))
+        .filter((station) => {
+            const searchable = normalize([
+                station.brand,
+                station.municipality,
+                station.locality,
+                station.address,
+                station.postalCode
+            ].filter(Boolean).join(" "));
 
-        const matchesSearch = !search || searchable.includes(search);
-        const matchesMunicipality = !municipality || station.municipality === municipality;
-        const matchesBrand = !brand || getBrandFilterKey(station.brand) === normalize(brand);
+            const matchesSearch = !search || searchable.includes(search);
+            const matchesMunicipality = !municipality || station.municipality === municipality;
+            const matchesBrand = !brand || getBrandFilterKey(station.brand) === normalize(brand);
 
-        return matchesSearch && matchesMunicipality && matchesBrand;
-    });
+            return matchesSearch && matchesMunicipality && matchesBrand;
+        });
+
+    if (scope === "nearby" && state.userPosition) {
+        filtered = filtered
+            .filter((station) => Number.isFinite(station.distanceFromUser))
+            .sort((a, b) => a.distanceFromUser - b.distanceFromUser)
+            .slice(0, NEARBY_STATIONS_LIMIT);
+    }
 
     if (sortField !== "none") {
         filtered = [...filtered].sort((a, b) => comparePrices(a[sortField], b[sortField]));
@@ -105,6 +186,64 @@ function updateFilteredStations() {
 
     state.filteredStations = filtered;
 }
+
+function renderMapMarkers() {
+    if (!map || !stationClusterGroup) {
+        return;
+    }
+
+    stationClusterGroup.clearLayers();
+
+    state.filteredStations
+        .filter(hasCoordinates)
+        .forEach((station) => {
+            const marker = L.marker([Number(station.latitude), Number(station.longitude)]);
+            marker.bindPopup(renderStationPopup(station));
+            stationClusterGroup.addLayer(marker);
+        });
+}
+
+function renderStationPopup(station) {
+    return `
+        <strong>${escapeHtml(station.brand || "Sin rotulo")}</strong><br>
+        ${escapeHtml(station.address || "-")}<br>
+        ${escapeHtml(station.municipality || "-")}<br>
+        Gasolina 95: ${escapeHtml(formatValue(formatPrice(station.gasoline95E5)))}<br>
+        Gasoleo A: ${escapeHtml(formatValue(formatPrice(station.dieselA)))}<br>
+        <a href="/station-detail.html?id=${encodeURIComponent(station.id || "")}">Ver detalle</a>
+    `;
+}
+
+function calculateDistanceFromUser(station) {
+    if (!state.userPosition || !hasCoordinates(station)) {
+        return null;
+    }
+
+    return calculateDistanceInMeters(
+        state.userPosition[0],
+        state.userPosition[1],
+        Number(station.latitude),
+        Number(station.longitude)
+    );
+}
+
+function calculateDistanceInMeters(lat1, lng1, lat2, lng2) {
+    const metersPerDegree = 111320;
+    const averageLatitude = toRadians((lat1 + lat2) / 2);
+    const y = (lat2 - lat1) * metersPerDegree;
+    const x = (lng2 - lng1) * metersPerDegree * Math.cos(averageLatitude);
+
+    return Math.sqrt(x ** 2 + y ** 2);
+}
+
+function toRadians(degrees) {
+    return degrees * Math.PI / 180;
+}
+
+function hasCoordinates(station) {
+    return Number.isFinite(Number(station.latitude)) && Number.isFinite(Number(station.longitude));
+}
+
 
 function renderPage() {
     const totalPages = getTotalPages();
@@ -250,6 +389,14 @@ function formatPrice(price) {
         minimumFractionDigits: 3,
         maximumFractionDigits: 3
     })} EUR`;
+}
+
+function formatValue(value) {
+    if (value === null || value === undefined || value === "") {
+        return "-";
+    }
+
+    return String(value);
 }
 
 function comparePrices(a, b) {

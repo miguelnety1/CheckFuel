@@ -88,7 +88,7 @@ h1 {
 
 .toolbar {
     display: grid;
-    grid-template-columns: minmax(220px, 1fr) minmax(160px, 230px) minmax(140px, 190px) minmax(180px, 230px);
+    grid-template-columns: minmax(220px, 1fr) minmax(150px, 210px) minmax(130px, 170px) minmax(160px, 210px) minmax(170px, 220px);
     gap: 10px;
     margin-bottom: 16px;
 }
@@ -121,8 +121,28 @@ h1 {
     margin-bottom: 16px;
 }
 
+.results-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(320px, 420px);
+    align-items: start;
+    gap: 16px;
+}
+
+.stations-column {
+    min-width: 0;
+}
+
 .data-panel {
     overflow: hidden;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--panel-bg);
+}
+
+#map {
+    min-height: 520px;
+    height: calc(100vh - 300px);
+    max-height: 760px;
     border: 1px solid var(--line);
     border-radius: 8px;
     background: var(--panel-bg);
@@ -244,8 +264,15 @@ h1 {
 
     .summary-grid,
     .toolbar,
+    .results-layout,
     .detail-grid {
         grid-template-columns: 1fr;
+    }
+
+    #map {
+        min-height: 360px;
+        height: 45vh;
+        max-height: none;
     }
 
     .pagination-bar {
