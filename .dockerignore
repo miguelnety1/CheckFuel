@@ -2,6 +2,10 @@
 .idea
 .mvn/wrapper/maven-wrapper.jar
 target
+frontend_checkfuel/node_modules
+frontend_checkfuel/dist
+frontend_checkfuel/.vite
+frontend_checkfuel/.cache
 *.log
 *.iml
 .DS_Store

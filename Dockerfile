@@ -1,3 +1,12 @@
+FROM node:24-alpine AS frontend-build
+WORKDIR /workspace/frontend_checkfuel
+
+COPY frontend_checkfuel/package*.json ./
+RUN npm ci
+
+COPY frontend_checkfuel ./
+RUN npm run build
+
 FROM maven:3.9.9-eclipse-temurin-21 AS build
 WORKDIR /workspace
 
@@ -7,6 +16,7 @@ RUN chmod +x mvnw
 RUN ./mvnw -B dependency:go-offline
 
 COPY src src
+COPY --from=frontend-build /workspace/frontend_checkfuel/dist/ src/main/resources/static/
 RUN ./mvnw -B clean package -DskipTests
 
 FROM eclipse-temurin:21-jre-jammy
