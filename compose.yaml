@@ -1,14 +1,43 @@
 services:
+  mariadb:
+    image: mariadb:11.4
+    container_name: checkfuel-mariadb
+    environment:
+      MARIADB_DATABASE: che         ckfuel
+      MARIADB_USER: checkfuel
+      MARIADB_PASSWORD: checkfuel
+      MARIADB_ROOT_PASSWORD: checkfuel-root
+    ports:
+      - "3306:3306"
+    volumes:
+      - checkfuel-mariadb-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
   checkfuel:
     build:
       context: .
       dockerfile: Dockerfile
     image: checkfuel:latest
     container_name: checkfuel
+    depends_on:
+      mariadb:
+        condition: service_healthy
     ports:
       - "8080:8080"
     environment:
       SPRING_PROFILES_ACTIVE: production
       SERVER_PORT: 8080
+      SPRING_R2DBC_URL: r2dbc:mariadb://mariadb:3306/checkfuel
+      SPRING_R2DBC_USERNAME: checkfuel
+      SPRING_R2DBC_PASSWORD: checkfuel
+      SPRING_SQL_INIT_MODE: always
 
     restart: unless-stopped
+
+volumes:
+  checkfuel-mariadb-data:
