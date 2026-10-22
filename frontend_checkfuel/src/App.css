@@ -4,6 +4,51 @@
   padding: 24px 0;
 }
 
+.account-panel {
+  padding-bottom: 0;
+}
+
+.account-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.account-panel summary {
+  cursor: pointer;
+  margin-bottom: 12px;
+}
+
+.account-form {
+  display: grid;
+  gap: 12px;
+  max-width: 440px;
+  padding: 20px;
+  margin-bottom: 16px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel-bg);
+}
+
+.account-form h2 {
+  margin: 0;
+}
+
+.account-form label {
+  display: grid;
+  gap: 6px;
+}
+
+.account-form input {
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+
 .topbar {
   display: flex;
   align-items: center;

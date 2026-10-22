@@ -1,1 +1,59 @@
 # CheckFuel
+
+Aplicación de consulta de gasolineras con cuentas propias y favoritos por usuario.
+
+## Arquitectura
+
+Docker Compose levanta dos servicios:
+
+- `checkfuel`: Spring MVC con la API, Spring Security y el frontend React compilado dentro del mismo JAR, en el puerto 8080.
+- `mariadb`: usuarios, hashes de contraseñas y favoritos, con volumen persistente. El puerto 3306 solo se publica en localhost.
+
+Las cuentas se gestionan en Spring; no requieren otro contenedor ni un proveedor de identidad externo.
+Las estaciones se consultan en la API de carburantes. La tabla `stations` conserva los identificadores necesarios para los favoritos; sus datos actuales se consultan en la API.
+
+## Arranque con Docker
+
+1. Copia `.env.example` a `.env` y configura las contraseñas antes del primer arranque.
+2. Ejecuta `docker compose up --build -d`.
+3. Abre http://localhost:8080.
+
+MariaDB debe superar su comprobación de salud antes de arrancar la aplicación. Spring ejecuta `schema.sql` al arrancar en Docker.
+El esquema añade `password_hash` también a tablas de usuarios existentes y conserva sus datos. Los usuarios anteriores sin hash no pueden iniciar sesión; no se les asigna una contraseña automática.
+El nombre de la base de datos es `checkfuel`. Si un volumen antiguo se inicializó con otro nombre, es necesario crear `checkfuel` y migrar sus datos antes del arranque; las variables de MariaDB solo inicializan volúmenes nuevos. No elimines el volumen para resolverlo si contiene datos que quieras conservar.
+Cambiar las contraseñas de `.env` tampoco modifica las credenciales de un volumen existente: deben actualizarse en MariaDB.
+
+## Cuentas y seguridad
+
+El registro solicita nombre, correo y contraseña de entre 12 y 72 caracteres (máximo 72 bytes UTF-8).
+El correo se normaliza a minúsculas y es único. Las contraseñas se guardan con BCrypt; las respuestas de la API nunca incluyen el hash.
+
+La sesión usa una cookie HttpOnly y SameSite=Lax, caduca tras 30 minutos de inactividad y cambia de identificador al iniciar sesión.
+Las sesiones viven en la memoria del contenedor: un reinicio cierra las sesiones, pero conserva cuentas y favoritos en MariaDB.
+Para servir la aplicación por HTTPS configura `SESSION_COOKIE_SECURE=true`. En producción configura contraseñas propias y HTTPS en el punto de entrada.
+El acceso de lectura a estaciones sigue siendo público. Los favoritos siempre se obtienen del usuario autenticado, sin aceptar un identificador de usuario enviado por el navegador.
+
+| Método | Endpoint | Función |
+| --- | --- | --- |
+| GET | `/api/v1/auth/csrf` | Obtener token y nombre de cabecera CSRF |
+| POST | `/api/v1/auth/register` | Registrar con JSON: `email`, `password`, `displayName` |
+| POST | `/api/v1/auth/login` | Iniciar sesión con formulario: `email`, `password` |
+| GET | `/api/v1/auth/me` | Consultar la cuenta autenticada |
+| POST | `/api/v1/auth/logout` | Invalidar la sesión |
+| GET | `/api/v1/favorites` | Listar identificadores de estaciones favoritas |
+| PUT | `/api/v1/favorites/{stationId}` | Añadir una estación a favoritos |
+| DELETE | `/api/v1/favorites/{stationId}` | Quitar una estación de favoritos |
+
+Todas las operaciones que modifican datos necesitan el token CSRF y la cookie de sesión. El frontend obtiene un token antes de cada operación, también tras iniciar o cerrar sesión.
+El registro no inicia sesión automáticamente en la API; la interfaz realiza el inicio de sesión tras completar el registro.
+
+La verificación del correo y la recuperación de contraseñas por email todavía no están implementadas. No se envían correos ni se acredita que el usuario controle la dirección registrada.
+
+## Desarrollo y comprobaciones
+
+El backend requiere JDK 21. Arranca MariaDB con `docker compose up -d mariadb` y configura `SPRING_SQL_INIT_MODE=always` al ejecutar `./mvnw spring-boot:run` para crear o actualizar el esquema.
+En Windows utiliza `mvnw.cmd`. El frontend se inicia desde `frontend_checkfuel` con `npm ci` y `npm run dev`; Vite redirige `/api` al backend en el puerto 8080.
+
+- Backend: `./mvnw test`.
+- Frontend: `npm run build` y `npm run lint` desde `frontend_checkfuel`.
+- Configuración Docker: `docker compose config --quiet`.

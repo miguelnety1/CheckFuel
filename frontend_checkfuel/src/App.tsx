@@ -2,8 +2,11 @@ import './App.css'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import HomePage from './HomePage'
 import { StationDetailPage } from './components/StationDetailPage'
+import { AccountPanel } from './components/AccountPanel'
+import { useAccount } from './components/hook/useAccount'
 
 function App() {
+  const accountState = useAccount()
   const [location, setLocation] = useState(() => ({
     pathname: window.location.pathname,
     search: window.location.search,
@@ -42,11 +45,16 @@ function App() {
     navigate('/')
   }, [navigate])
 
-  if (location.pathname.endsWith('/station-detail.html')) {
-    return <StationDetailPage stationId={stationId} onBack={handleBack} />
-  }
-
-  return <HomePage onOpenStation={handleOpenStation} />
+  return (
+    <>
+      <AccountPanel accountState={accountState} onOpenStation={handleOpenStation} />
+      {location.pathname.endsWith('/station-detail.html') ? (
+        <StationDetailPage stationId={stationId} onBack={handleBack} accountState={accountState} />
+      ) : (
+        <HomePage onOpenStation={handleOpenStation} />
+      )}
+    </>
+  )
 }
 
 export default App

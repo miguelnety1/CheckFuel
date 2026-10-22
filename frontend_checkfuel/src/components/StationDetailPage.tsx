@@ -2,16 +2,19 @@ import { useStation } from './hook/Station_api'
 import type { Station } from './types/Stations'
 import { formatPrice, formatValue, hasCoordinates } from '../utils/stationUtils'
 import { StatusPanel } from './StatusPanel'
+import type { AccountState } from './hook/useAccount'
 
 type StationDetailPageProps = {
   stationId: string | null
   onBack: () => void
+  accountState: AccountState
 }
 
-export function StationDetailPage({ stationId, onBack }: StationDetailPageProps) {
+export function StationDetailPage({ stationId, onBack, accountState }: StationDetailPageProps) {
   const { station, isLoading, error } = useStation(stationId)
 
   const title = station?.brand || (error ? getErrorTitle(error) : 'Cargando...')
+  const favoriteStationId = station?.id
 
   return (
     <main className="app-shell">
@@ -30,6 +33,14 @@ export function StationDetailPage({ stationId, onBack }: StationDetailPageProps)
 
       {station && (
         <>
+          <div className="map-actions">
+            {accountState.account && favoriteStationId ? (
+              <button className="button button-outline" disabled={accountState.isBusy}
+                onClick={() => void accountState.toggleFavorite(favoriteStationId)}>
+                {accountState.favoriteIds.includes(favoriteStationId) ? 'Quitar de favoritos' : 'Guardar en favoritos'}
+              </button>
+            ) : <p>Inicia sesión para guardar esta estación en tus favoritos.</p>}
+          </div>
           <MapActions station={station} />
           <DetailGrid station={station} />
         </>

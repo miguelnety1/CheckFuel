@@ -9,6 +9,7 @@ import java.time.Instant;
 public record UserAccount(
         @Id Long id,
         String email,
+        String passwordHash,
         String displayName,
         Instant createdAt,
         Instant updatedAt

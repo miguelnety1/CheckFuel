@@ -3,12 +3,12 @@ services:
     image: mariadb:11.4
     container_name: checkfuel-mariadb
     environment:
-      MARIADB_DATABASE: che         ckfuel
+      MARIADB_DATABASE: checkfuel
       MARIADB_USER: checkfuel
-      MARIADB_PASSWORD: checkfuel
-      MARIADB_ROOT_PASSWORD: checkfuel-root
+      MARIADB_PASSWORD: ${DB_PASSWORD:-checkfuel}
+      MARIADB_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:-checkfuel-root}
     ports:
-      - "3306:3306"
+      - "127.0.0.1:3306:3306"
     volumes:
       - checkfuel-mariadb-data:/var/lib/mysql
     healthcheck:
@@ -34,9 +34,16 @@ services:
       SERVER_PORT: 8080
       SPRING_R2DBC_URL: r2dbc:mariadb://mariadb:3306/checkfuel
       SPRING_R2DBC_USERNAME: checkfuel
-      SPRING_R2DBC_PASSWORD: checkfuel
+      SPRING_R2DBC_PASSWORD: ${DB_PASSWORD:-checkfuel}
       SPRING_SQL_INIT_MODE: always
+      SESSION_COOKIE_SECURE: ${SESSION_COOKIE_SECURE:-false}
 
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "http://localhost:8080/"]
+      interval: 30s
+      timeout: 5s
+      start_period: 60s
+      retries: 5
     restart: unless-stopped
 
 volumes:
