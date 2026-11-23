@@ -103,7 +103,19 @@ export function useAccount() {
     setFavoriteIds((current) => isFavorite ? current.filter((id) => id !== stationId) : [...current, stationId])
   })
 
-  return { account, favoriteIds, isLoading, isBusy, error, signIn, signOut, toggleFavorite }
+  const updateAccount = (email: string, displayName: string, currentPassword: string, newPassword: string) => run(async () => {
+    await mutate('/api/v1/auth/me', 'PUT', JSON.stringify({ email, displayName, currentPassword, newPassword }), 'application/json')
+    setAccount(null)
+    setFavoriteIds([])
+  })
+
+  const deleteAccount = (currentPassword: string) => run(async () => {
+    await mutate('/api/v1/auth/me', 'DELETE', JSON.stringify({ currentPassword }), 'application/json')
+    setAccount(null)
+    setFavoriteIds([])
+  })
+
+  return { account, favoriteIds, isLoading, isBusy, error, signIn, signOut, toggleFavorite, updateAccount, deleteAccount }
 }
 
 export type AccountState = ReturnType<typeof useAccount>

@@ -2,6 +2,7 @@ import { useStation } from './hook/Station_api'
 import type { Station } from './types/Stations'
 import { formatPrice, formatValue, hasCoordinates } from '../utils/stationUtils'
 import { StatusPanel } from './StatusPanel'
+import { StationLocationMap } from './StationLocationMap'
 import type { AccountState } from './hook/useAccount'
 
 type StationDetailPageProps = {
@@ -41,8 +42,13 @@ export function StationDetailPage({ stationId, onBack, accountState }: StationDe
               </button>
             ) : <p>Inicia sesión para guardar esta estación en tus favoritos.</p>}
           </div>
-          <MapActions station={station} />
-          <DetailGrid station={station} />
+          <div className="station-detail-layout">
+            <DetailGrid station={station} />
+            <section className="station-detail-location" aria-label="Ubicación de la estación">
+              <MapActions station={station} />
+              <StationLocationMap station={station} />
+            </section>
+          </div>
         </>
       )}
     </main>
@@ -50,30 +56,43 @@ export function StationDetailPage({ stationId, onBack, accountState }: StationDe
 }
 
 function DetailGrid({ station }: { station: Station }) {
-  const fields: Array<[string, unknown]> = [
-    ['ID EESS', station.id],
-    ['Rotulo', station.brand],
-    ['Provincia', station.province],
-    ['Municipio', station.municipality],
-    ['Localidad', station.locality],
-    ['Codigo postal', station.postalCode],
-    ['Direccion', station.address],
-    ['Horario', station.schedule],
-    ['Gasolina 95 E5', formatPrice(station.gasoline95E5)],
-    ['Gasoleo A', formatPrice(station.dieselA)],
-    ['Latitud', station.latitude],
-    ['Longitud', station.longitude],
+  const sections: Array<{ title: string; fields: Array<[string, unknown]> }> = [
+    { title: 'Estación', fields: [
+      ['Rótulo', station.brand],
+      ['ID EESS', station.id],
+    ] },
+    { title: 'Localización', fields: [
+      ['Provincia', station.province],
+      ['Localidad', station.locality],
+      ['Código postal', station.postalCode],
+      ['Dirección', station.address],
+      ['Municipio', station.municipality],
+    ] },
+    { title: 'Horarios', fields: [
+      ['Horario', station.schedule],
+    ] },
+    { title: 'Precios', fields: [
+      ['Gasolina 95 E5', formatPrice(station.gasoline95E5)],
+      ['Gasóleo A', formatPrice(station.dieselA)],
+    ] },
   ]
 
   return (
-    <section className="detail-grid" aria-label="Detalle de estacion">
-      {fields.map(([label, value]) => (
-        <article className="detail-item" key={label}>
-          <span className="detail-label">{label}</span>
-          <p className="detail-value">{formatValue(value)}</p>
-        </article>
+    <div className="detail-sections">
+      {sections.map(({ title, fields }) => (
+        <section className="detail-section" key={title}>
+          <h2>{title}</h2>
+          <div className="detail-grid">
+            {fields.map(([label, value]) => (
+              <article className="detail-item" key={label}>
+                <span className="detail-label">{label}</span>
+                <p className="detail-value">{formatValue(value)}</p>
+              </article>
+            ))}
+          </div>
+        </section>
       ))}
-    </section>
+    </div>
   )
 }
 

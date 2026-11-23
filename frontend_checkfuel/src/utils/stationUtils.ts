@@ -26,7 +26,13 @@ export function calculateDistanceFromUser(station: Station, userPosition: UserPo
 }
 
 export function hasCoordinates(station: Station) {
-  return Number.isFinite(Number(station.latitude)) && Number.isFinite(Number(station.longitude))
+  if (station.latitude == null || station.longitude == null
+    || String(station.latitude).trim() === '' || String(station.longitude).trim() === '') return false
+
+  const latitude = Number(station.latitude)
+  const longitude = Number(station.longitude)
+  return Number.isFinite(latitude) && Number.isFinite(longitude)
+    && Math.abs(latitude) <= 90 && Math.abs(longitude) <= 180
 }
 
 export function getBrandFilterKey(brand?: string) {

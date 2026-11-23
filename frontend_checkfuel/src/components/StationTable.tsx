@@ -1,12 +1,14 @@
 import type { Station } from './types/Stations'
 import { formatPrice } from '../utils/stationUtils'
+import type { AccountState } from './hook/useAccount'
 
 type StationTableProps = {
   stations: Station[]
   onOpenStation: (stationId: string) => void
+  accountState: AccountState
 }
 
-export function StationTable({ stations, onOpenStation }: StationTableProps) {
+export function StationTable({ stations, onOpenStation, accountState }: StationTableProps) {
   return (
     <section className="data-panel">
       <div className="table-responsive">
@@ -28,7 +30,7 @@ export function StationTable({ stations, onOpenStation }: StationTableProps) {
           <tbody>
             {stations.length > 0 ? (
               stations.map((station) => (
-                <StationRow key={station.id || `${station.brand}-${station.address}`} station={station} onOpen={onOpenStation} />
+                <StationRow key={station.id || `${station.brand}-${station.address}`} station={station} onOpen={onOpenStation} accountState={accountState} />
               ))
             ) : (
               <tr>
@@ -44,12 +46,30 @@ export function StationTable({ stations, onOpenStation }: StationTableProps) {
   )
 }
 
-function StationRow({ station, onOpen }: { station: Station; onOpen: (stationId: string) => void }) {
+function StationRow({ station, onOpen, accountState }: { station: Station; onOpen: (stationId: string) => void; accountState: AccountState }) {
   const stationId = station.id || ''
+  const isFavorite = accountState.favoriteIds.includes(stationId)
+  const favoriteLabel = `${isFavorite ? 'Quitar de' : 'Añadir a'} favoritos: ${station.brand || 'estación'} (${stationId})`
 
   return (
     <tr className="station-row" onClick={() => stationId && onOpen(stationId)}>
       <td>
+        {accountState.account && stationId && (
+          <button
+            type="button"
+            className="button favorite-toggle"
+            aria-label={favoriteLabel}
+            aria-pressed={isFavorite}
+            title={favoriteLabel}
+            disabled={accountState.isBusy || accountState.isLoading}
+            onClick={(event) => {
+              event.stopPropagation()
+              void accountState.toggleFavorite(stationId)
+            }}
+          >
+            <span aria-hidden="true">{isFavorite ? '★' : '☆'}</span>
+          </button>
+        )}
         <span className="station-brand">{station.brand || 'Sin rotulo'}</span>
         <span className="station-id">ID {station.id || '-'}</span>
       </td>

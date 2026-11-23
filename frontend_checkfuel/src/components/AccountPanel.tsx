@@ -6,11 +6,16 @@ import { StatusPanel } from './StatusPanel'
 type AccountPanelProps = {
   accountState: AccountState
   onOpenStation: (stationId: string) => void
+  onOpenAccount?: (mode: 'login' | 'register') => void
+  pageMode?: 'login' | 'register'
+  onSignedIn?: () => void
+  onOpenSettings?: () => void
 }
 
-export function AccountPanel({ accountState, onOpenStation }: AccountPanelProps) {
+export function AccountPanel({ accountState, onOpenStation, onOpenAccount, pageMode, onSignedIn, onOpenSettings }: AccountPanelProps) {
   const { account, favoriteIds, isLoading, isBusy, error, signIn, signOut } = accountState
-  const [mode, setMode] = useState<'login' | 'register' | null>(null)
+  const [localMode, setMode] = useState<'login' | 'register'>('login')
+  const mode = pageMode ?? localMode
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [displayName, setDisplayName] = useState('')
@@ -19,22 +24,23 @@ export function AccountPanel({ accountState, onOpenStation }: AccountPanelProps)
     event.preventDefault()
     if (await signIn(email, password, mode === 'register' ? displayName : undefined)) {
       setPassword('')
-      setMode(null)
+      onSignedIn?.()
     }
   }
 
   return (
-    <section className="account-panel app-shell" aria-label="Mi cuenta">
+    <section className={pageMode ? 'account-page-panel' : 'account-panel app-shell'} aria-label="Mi cuenta">
       {isLoading ? <p>Cargando cuenta...</p> : account ? (
         <>
           <div className="account-actions">
             <span><strong>{account.displayName}</strong> · {account.email}</span>
+            {onOpenSettings && <button className="button button-outline" type="button" onClick={onOpenSettings}>Ajustes</button>}
             <button className="button button-outline" disabled={isBusy} onClick={() => void signOut()}>Cerrar sesión</button>
           </div>
           <details>
             <summary>Mis favoritos ({favoriteIds.length})</summary>
             <div className="account-actions">
-              {favoriteIds.length === 0 && <p>Guarda estaciones desde su página de detalle.</p>}
+              {favoriteIds.length === 0 && <p>Guarda estaciones con la estrella del listado o desde su página de detalle.</p>}
               {favoriteIds.map((stationId) => (
                 <button className="button button-outline" key={stationId} onClick={() => onOpenStation(stationId)}>
                   Gasolinera {stationId}
@@ -45,11 +51,12 @@ export function AccountPanel({ accountState, onOpenStation }: AccountPanelProps)
         </>
       ) : (
         <>
-          <div className="account-actions">
-            <button className="button button-outline" onClick={() => setMode(mode === 'login' ? null : 'login')}>Iniciar sesión</button>
-            <button className="button button-dark" onClick={() => setMode(mode === 'register' ? null : 'register')}>Crear cuenta</button>
+          <div className="account-actions account-access-actions">
+            {onOpenSettings && <button className="button button-outline" type="button" onClick={onOpenSettings}>Ajustes</button>}
+            <button className="button button-outline" disabled={isBusy} aria-pressed={pageMode ? mode === 'login' : undefined} onClick={() => onOpenAccount ? onOpenAccount('login') : setMode('login')}>Iniciar sesión</button>
+            <button className="button button-dark" disabled={isBusy} aria-pressed={pageMode ? mode === 'register' : undefined} onClick={() => onOpenAccount ? onOpenAccount('register') : setMode('register')}>Crear cuenta</button>
           </div>
-          {mode && (
+          {pageMode && (
             <form className="account-form" onSubmit={(event) => void submit(event)}>
               <h2>{mode === 'register' ? 'Crear cuenta' : 'Iniciar sesión'}</h2>
               {mode === 'register' && (

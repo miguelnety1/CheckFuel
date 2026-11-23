@@ -6,6 +6,7 @@
   --muted: #627282;
   --accent: #0f766e;
   --accent-soft: #d8f3ef;
+  color-scheme: light;
 
   color: var(--text);
   background: var(--page-bg);
@@ -14,6 +15,17 @@
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --page-bg: #111820;
+  --panel-bg: #1c2733;
+  --line: #3b4a5b;
+  --text: #e8eef5;
+  --muted: #b0becd;
+  --accent: #75d8ca;
+  --accent-soft: #204b47;
 }
 
 * {
