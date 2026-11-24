@@ -1,5 +1,8 @@
 HELP.md
 .env
+.env.*
+!.env.example
+!.env.*.example
 target/
 .mvn/wrapper/maven-wrapper.jar
 !**/src/main/**/target/
@@ -32,3 +35,19 @@ build/
 
 ### VS Code ###
 .vscode/
+
+### Node and build artifacts ###
+node_modules/
+dist/
+dist-ssr/
+.vite/
+.cache/
+coverage/
+*.tsbuildinfo
+
+### Local files ###
+*.log
+*.swp
+*.swo
+.DS_Store
+Thumbs.db

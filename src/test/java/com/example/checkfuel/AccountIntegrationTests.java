@@ -68,10 +68,11 @@ class AccountIntegrationTests {
                 Mono.justOrEmpty(accounts.get(invocation.getArgument(0, String.class))));
         when(users.save(any(UserAccount.class))).thenAnswer(invocation -> {
             UserAccount account = invocation.getArgument(0);
-            if (accounts.containsKey(account.email())) {
+            if (accounts.containsKey(account.email()) && !accounts.get(account.email()).id().equals(account.id())) {
                 return Mono.error(new DuplicateKeyException("Duplicate email"));
             }
-            var saved = new UserAccount(nextId.incrementAndGet(), account.email(), account.passwordHash(),
+            accounts.values().removeIf(existing -> existing.id().equals(account.id()));
+            var saved = new UserAccount(account.id() == null ? nextId.incrementAndGet() : account.id(), account.email(), account.passwordHash(),
                     account.displayName(), account.createdAt(), account.updatedAt());
             accounts.put(saved.email(), saved);
             return Mono.just(saved);
@@ -164,6 +165,78 @@ class AccountIntegrationTests {
         mvc.perform(post("/api/v1/auth/register").with(csrf()).contentType(MediaType.APPLICATION_JSON)
                         .content(registrationJson(email, "correct-password")))
                 .andExpect(status().isCreated()).andExpect(jsonPath("$.passwordHash").doesNotExist());
+    }
+
+    @Test
+    void updateRequiresPasswordAndCsrfAndEndsSession() throws Exception {
+        register("alice@example.com");
+        var session = login("alice@example.com");
+        var otherSession = login("alice@example.com");
+        String body = "{\"email\":\"updated@example.com\",\"displayName\":\"Updated\",\"currentPassword\":\"correct-password\",\"newPassword\":\"new-correct-password\"}";
+        mvc.perform(put("/api/v1/auth/me").contentType(MediaType.APPLICATION_JSON).content(body).with(csrf()))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(put("/api/v1/auth/me").session(session).contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isForbidden());
+        mvc.perform(put("/api/v1/auth/me").session(session).with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                        .content(body.replace("correct-password\",\"newPassword", "wrong-password\",\"newPassword")))
+                .andExpect(status().isBadRequest());
+        mvc.perform(put("/api/v1/auth/me").session(session).with(csrf()).contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isNoContent());
+        assertThat(session.isInvalid()).isTrue();
+        mvc.perform(get("/api/v1/auth/me").session(otherSession)).andExpect(status().isUnauthorized());
+        assertThat(accounts).doesNotContainKey("alice@example.com");
+        assertThat(passwordEncoder.matches("new-correct-password", accounts.get("updated@example.com").passwordHash())).isTrue();
+        mvc.perform(post("/api/v1/auth/login").with(csrf()).param("email", "updated@example.com").param("password", "new-correct-password"))
+                .andExpect(status().isNoContent());
+    }
+
+    @Test
+    void updateRejectsDuplicateEmailAndInvalidPasswords() throws Exception {
+        register("alice@example.com");
+        register("bob@example.com");
+        var session = login("alice@example.com");
+        String body = "{\"email\":\"bob@example.com\",\"displayName\":\"Alice\",\"currentPassword\":\"correct-password\",\"newPassword\":\"\"}";
+        mvc.perform(put("/api/v1/auth/me").session(session).with(csrf()).contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isConflict());
+        for (String password : new String[] { "short", "é".repeat(37) }) {
+            mvc.perform(put("/api/v1/auth/me").session(session).with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                            .content(body.replace("bob@example.com", "alice@example.com").replace("\"newPassword\":\"\"", "\"newPassword\":\"" + password + "\"")))
+                    .andExpect(status().isBadRequest());
+        }
+        assertThat(session.isInvalid()).isFalse();
+    }
+
+    @Test
+    void deletionRequiresPasswordAndCsrfAndDeletesOnlyCurrentAccount() throws Exception {
+        register("alice@example.com");
+        var session = login("alice@example.com");
+        var otherSession = login("alice@example.com");
+        String body = "{\"currentPassword\":\"correct-password\"}";
+        when(users.deleteById(1L)).thenReturn(Mono.empty());
+        mvc.perform(delete("/api/v1/auth/me").with(csrf()).contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(delete("/api/v1/auth/me").session(session).contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isForbidden());
+        mvc.perform(delete("/api/v1/auth/me").session(session).with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"currentPassword\":\"wrong-password\"}"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(delete("/api/v1/auth/me").session(session).with(csrf()).contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isNoContent());
+        verify(users).deleteById(1L);
+        assertThat(session.isInvalid()).isTrue();
+        mvc.perform(get("/api/v1/auth/me").session(otherSession)).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void updateCanKeepExistingPassword() throws Exception {
+        register("alice@example.com");
+        var session = login("alice@example.com");
+        String oldHash = accounts.get("alice@example.com").passwordHash();
+        mvc.perform(put("/api/v1/auth/me").session(session).with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"alice@example.com\",\"displayName\":\"New name\",\"currentPassword\":\"correct-password\"}"))
+                .andExpect(status().isNoContent());
+        assertThat(accounts.get("alice@example.com").passwordHash()).isEqualTo(oldHash);
+        assertThat(accounts.get("alice@example.com").displayName()).isEqualTo("New name");
     }
 
     private MockHttpSession login(String email) throws Exception {

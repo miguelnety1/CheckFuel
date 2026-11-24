@@ -2,6 +2,7 @@ package com.example.checkfuel.service;
 
 import com.example.checkfuel.dto.AccountResponse;
 import com.example.checkfuel.dto.RegisterRequest;
+import com.example.checkfuel.dto.UpdateAccountRequest;
 import com.example.checkfuel.model.UserAccount;
 import com.example.checkfuel.repository.UserAccountRepository;
 import org.springframework.dao.DuplicateKeyException;
@@ -44,6 +45,39 @@ public class AccountService {
         var account = users.findByEmail(email).block(Duration.ofSeconds(10));
         if (account == null) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Inicia sesión para continuar");
+        }
+        return account;
+    }
+
+    public void update(String email, UpdateAccountRequest request) {
+        var account = verifyPassword(email, request.currentPassword());
+        String passwordHash = account.passwordHash();
+        if (request.newPassword() != null && !request.newPassword().isEmpty()) {
+            if (request.newPassword().length() < 12
+                    || request.newPassword().getBytes(StandardCharsets.UTF_8).length > 72) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "La nueva contraseña debe tener entre 12 y 72 caracteres y un máximo de 72 bytes UTF-8");
+            }
+            passwordHash = passwordEncoder.encode(request.newPassword());
+        }
+        var updated = new UserAccount(account.id(), request.email().strip().toLowerCase(Locale.ROOT),
+                passwordHash, request.displayName().strip(), account.createdAt(), Instant.now());
+        try {
+            users.save(updated).block(Duration.ofSeconds(10));
+        } catch (DuplicateKeyException exception) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Ya existe una cuenta con ese correo");
+        }
+    }
+
+    public void delete(String email, String password) {
+        var account = verifyPassword(email, password);
+        users.deleteById(account.id()).block(Duration.ofSeconds(10));
+    }
+
+    private UserAccount verifyPassword(String email, String password) {
+        var account = findByEmail(email);
+        if (password.getBytes(StandardCharsets.UTF_8).length > 72
+                || account.passwordHash() == null || !passwordEncoder.matches(password, account.passwordHash())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "La contraseña actual no es correcta");
         }
         return account;
     }

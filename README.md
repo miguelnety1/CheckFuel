@@ -51,6 +51,21 @@ La verificación del correo y la recuperación de contraseñas por email todaví
 
 ## Desarrollo y comprobaciones
 
+### Interfaz React
+
+La interfaz de desarrollo se abre en la URL que muestra `npm run dev` (normalmente http://localhost:5173). Al ejecutar Spring directamente desde IntelliJ, el puerto 8080 sirve el HTML anterior; Docker incorpora la interfaz React compilada.
+
+Los controles de cuenta aparecen a la derecha. En el listado, **Restablecer filtros** limpia búsqueda, marca, municipio y ordenación, vuelve a la primera página y restaura las estaciones cercanas cuando hay ubicación disponible. **Mostrar todas las estaciones** cambia el alcance manteniendo los demás filtros y la paginación.
+
+Los ajustes están en `/account.html?view=settings`. El tema claro u oscuro se conserva en este navegador; inicialmente sigue el tema del sistema. Los datos de cuenta permiten cambiar nombre, correo y contraseña verificando la contraseña actual. Guardar cambios cierra todas las sesiones de esa cuenta. La eliminación requiere contraseña y confirmación y borra también los favoritos mediante la relación de la base de datos.
+
+| Método | Endpoint | Función |
+| --- | --- | --- |
+| PUT | `/api/v1/auth/me` | Actualizar `email`, `displayName`, `currentPassword` y `newPassword` opcional; devuelve 204 y cierra las sesiones |
+| DELETE | `/api/v1/auth/me` | Eliminar la cuenta autenticada con `currentPassword`; devuelve 204 y cierra las sesiones |
+
+Ambas operaciones requieren sesión y token CSRF.
+
 El backend requiere JDK 21. Arranca MariaDB con `docker compose up -d mariadb` y configura `SPRING_SQL_INIT_MODE=always` al ejecutar `./mvnw spring-boot:run` para crear o actualizar el esquema.
 En Windows utiliza `mvnw.cmd`. El frontend se inicia desde `frontend_checkfuel` con `npm ci` y `npm run dev`; Vite redirige `/api` al backend en el puerto 8080.
 
