@@ -3,6 +3,7 @@ CREATE TABLE IF NOT EXISTS app_users (
     email VARCHAR(255) NOT NULL,
     password_hash VARCHAR(255) NULL,
     display_name VARCHAR(255) NULL,
+    role VARCHAR(16) NOT NULL DEFAULT 'USER',
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     PRIMARY KEY (id),
@@ -10,6 +11,7 @@ CREATE TABLE IF NOT EXISTS app_users (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 ALTER TABLE app_users ADD COLUMN IF NOT EXISTS password_hash VARCHAR(255) NULL;
+ALTER TABLE app_users ADD COLUMN IF NOT EXISTS role VARCHAR(16) NOT NULL DEFAULT 'USER';
 
 CREATE TABLE IF NOT EXISTS stations (
     id VARCHAR(32) NOT NULL,
@@ -28,6 +30,19 @@ CREATE TABLE IF NOT EXISTS stations (
     INDEX idx_stations_province (province),
     INDEX idx_stations_municipality (municipality),
     INDEX idx_stations_brand (brand)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS reports (
+    id BIGINT NOT NULL AUTO_INCREMENT,
+    user_id BIGINT NULL,
+    station_id VARCHAR(32) NULL,
+    description VARCHAR(2000) NOT NULL,
+    status VARCHAR(16) NOT NULL DEFAULT 'PENDING',
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    CONSTRAINT fk_reports_user FOREIGN KEY (user_id) REFERENCES app_users (id) ON DELETE SET NULL,
+    CONSTRAINT fk_reports_station FOREIGN KEY (station_id) REFERENCES stations (id) ON DELETE SET NULL,
+    INDEX idx_reports_created_at (created_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS favorite_stations (

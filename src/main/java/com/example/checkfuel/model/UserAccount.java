@@ -11,6 +11,7 @@ public record UserAccount(
         String email,
         String passwordHash,
         String displayName,
+        String role,
         Instant createdAt,
         Instant updatedAt
 ) {

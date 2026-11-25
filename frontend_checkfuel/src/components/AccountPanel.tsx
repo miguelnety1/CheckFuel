@@ -10,9 +10,10 @@ type AccountPanelProps = {
   pageMode?: 'login' | 'register'
   onSignedIn?: () => void
   onOpenSettings?: () => void
+  onOpenReports?: () => void
 }
 
-export function AccountPanel({ accountState, onOpenStation, onOpenAccount, pageMode, onSignedIn, onOpenSettings }: AccountPanelProps) {
+export function AccountPanel({ accountState, onOpenStation, onOpenAccount, pageMode, onSignedIn, onOpenSettings, onOpenReports }: AccountPanelProps) {
   const { account, favoriteIds, isLoading, isBusy, error, signIn, signOut } = accountState
   const [localMode, setMode] = useState<'login' | 'register'>('login')
   const mode = pageMode ?? localMode
@@ -34,6 +35,7 @@ export function AccountPanel({ accountState, onOpenStation, onOpenAccount, pageM
         <>
           <div className="account-actions">
             <span><strong>{account.displayName}</strong> · {account.email}</span>
+            {account.role === 'ADMIN' && onOpenReports && <button className="button button-outline" type="button" onClick={onOpenReports}>Administrar reportes</button>}
             {onOpenSettings && <button className="button button-outline" type="button" onClick={onOpenSettings}>Ajustes</button>}
             <button className="button button-outline" disabled={isBusy} onClick={() => void signOut()}>Cerrar sesión</button>
           </div>

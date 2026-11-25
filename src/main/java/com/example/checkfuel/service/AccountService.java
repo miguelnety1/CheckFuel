@@ -33,7 +33,7 @@ public class AccountService {
         }
         var now = Instant.now();
         var account = new UserAccount(null, request.email().strip().toLowerCase(Locale.ROOT),
-                passwordEncoder.encode(request.password()), request.displayName().strip(), now, now);
+                passwordEncoder.encode(request.password()), request.displayName().strip(), "USER", now, now);
         try {
             return AccountResponse.from(users.save(account).block(Duration.ofSeconds(10)));
         } catch (DuplicateKeyException exception) {
@@ -60,7 +60,7 @@ public class AccountService {
             passwordHash = passwordEncoder.encode(request.newPassword());
         }
         var updated = new UserAccount(account.id(), request.email().strip().toLowerCase(Locale.ROOT),
-                passwordHash, request.displayName().strip(), account.createdAt(), Instant.now());
+                passwordHash, request.displayName().strip(), account.role(), account.createdAt(), Instant.now());
         try {
             users.save(updated).block(Duration.ofSeconds(10));
         } catch (DuplicateKeyException exception) {

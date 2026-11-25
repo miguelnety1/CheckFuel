@@ -33,6 +33,14 @@ Las sesiones viven en la memoria del contenedor: un reinicio cierra las sesiones
 Para servir la aplicación por HTTPS configura `SESSION_COOKIE_SECURE=true`. En producción configura contraseñas propias y HTTPS en el punto de entrada.
 El acceso de lectura a estaciones sigue siendo público. Los favoritos siempre se obtienen del usuario autenticado, sin aceptar un identificador de usuario enviado por el navegador.
 
+## Reportes y administración
+
+Las cuentas nuevas y existentes tienen el rol `USER`. Un usuario con sesión puede enviar un reporte general o desde el detalle de una estación. Los administradores pueden consultar los reportes y cambiar su estado entre pendiente, en revisión y resuelto. La API comprueba el rol de administrador y todas las modificaciones requieren CSRF.
+
+Para asignar el primer administrador, registra primero una cuenta y, con acceso autorizado a MariaDB, ejecuta `UPDATE app_users SET role = 'ADMIN' WHERE email = 'correo@ejemplo.com';` sustituyendo el correo por el de esa cuenta. Cierra sus sesiones e inicia sesión de nuevo para que se actualicen los permisos. Para retirar el rol, utiliza `USER` y cierra igualmente sus sesiones; el cambio de rol en la base de datos no revoca por sí solo sesiones activas.
+
+Al eliminar una cuenta se conserva el reporte y su autor pasa a ser nulo. Si se elimina una estación de la tabla local, su referencia en los reportes pasa a ser nula. La aplicación no elimina automáticamente estaciones locales cuando desaparecen de la API externa, para evitar borrar referencias por una respuesta temporalmente incompleta.
+
 | Método | Endpoint | Función |
 | --- | --- | --- |
 | GET | `/api/v1/auth/csrf` | Obtener token y nombre de cabecera CSRF |

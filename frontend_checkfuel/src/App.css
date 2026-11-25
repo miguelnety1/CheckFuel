@@ -497,6 +497,40 @@
   min-width: 0;
 }
 
+.station-detail-back {
+  align-self: flex-start;
+  margin-right: auto;
+}
+
+.report-form-container {
+  margin: 20px 0;
+}
+
+.report-form-container summary {
+  cursor: pointer;
+}
+
+.report-form-container textarea {
+  width: 100%;
+  min-height: 100px;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--panel-bg);
+  color: var(--text);
+  font: inherit;
+}
+
+.report-list {
+  display: grid;
+  gap: 16px;
+}
+
+.report-description {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 .station-location-map {
   width: 100%;
   height: 480px;

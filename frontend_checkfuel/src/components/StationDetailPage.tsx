@@ -4,6 +4,7 @@ import { formatPrice, formatValue, hasCoordinates } from '../utils/stationUtils'
 import { StatusPanel } from './StatusPanel'
 import { StationLocationMap } from './StationLocationMap'
 import type { AccountState } from './hook/useAccount'
+import { ReportForm } from './ReportForm'
 
 type StationDetailPageProps = {
   stationId: string | null
@@ -20,14 +21,14 @@ export function StationDetailPage({ stationId, onBack, accountState }: StationDe
   return (
     <main className="app-shell">
       <section className="topbar">
+        <button className="button button-dark icon-action station-detail-back" type="button" onClick={onBack}>
+          <span aria-hidden="true">&lt;</span>
+          <span>Volver</span>
+        </button>
         <div>
           <p className="eyebrow">Detalle EESS</p>
           <h1>{title}</h1>
         </div>
-        <button className="button button-dark icon-action" type="button" onClick={onBack}>
-          <span aria-hidden="true">&lt;</span>
-          <span>Volver</span>
-        </button>
       </section>
 
       {(isLoading || error) && <StatusPanel message={error || 'Cargando estacion...'} isError={Boolean(error)} />}
@@ -49,6 +50,7 @@ export function StationDetailPage({ stationId, onBack, accountState }: StationDe
               <StationLocationMap station={station} />
             </section>
           </div>
+          {accountState.account && station.id && <ReportForm stationId={station.id} />}
         </>
       )}
     </main>
@@ -103,17 +105,12 @@ function MapActions({ station }: { station: Station }) {
 
   const coordinates = `${station.latitude},${station.longitude}`
   const mapUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(coordinates)}`
-  const directionsUrl = `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(coordinates)}`
 
   return (
     <section className="map-actions" aria-label="Acciones de mapa">
       <a className="button button-outline icon-action" href={mapUrl} target="_blank" rel="noopener noreferrer">
         <span aria-hidden="true">Map</span>
         <span>Ver en Google Maps</span>
-      </a>
-      <a className="button button-dark icon-action" href={directionsUrl} target="_blank" rel="noopener noreferrer">
-        <span aria-hidden="true">Ruta</span>
-        <span>Como llegar</span>
       </a>
     </section>
   )

@@ -5,6 +5,7 @@ import com.example.checkfuel.model.UserAccount;
 import com.example.checkfuel.repository.FavoriteStationRepository;
 import com.example.checkfuel.repository.UserAccountRepository;
 import com.example.checkfuel.service.FuelService;
+import com.example.checkfuel.service.ReportService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -31,6 +32,7 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -57,6 +59,9 @@ class AccountIntegrationTests {
     @MockitoBean
     private FuelService stations;
 
+    @MockitoBean
+    private ReportService reports;
+
     private final Map<String, UserAccount> accounts = new HashMap<>();
     private final AtomicLong nextId = new AtomicLong();
 
@@ -73,10 +78,30 @@ class AccountIntegrationTests {
             }
             accounts.values().removeIf(existing -> existing.id().equals(account.id()));
             var saved = new UserAccount(account.id() == null ? nextId.incrementAndGet() : account.id(), account.email(), account.passwordHash(),
-                    account.displayName(), account.createdAt(), account.updatedAt());
+                    account.displayName(), account.role(), account.createdAt(), account.updatedAt());
             accounts.put(saved.email(), saved);
             return Mono.just(saved);
         });
+    }
+
+    @Test
+    void reportsRequireAuthenticationAndAdministratorRole() throws Exception {
+        mvc.perform(post("/api/v1/reports").with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"description\":\"Error\"}"))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/v1/admin/reports").with(user("user@example.com").roles("USER")))
+                .andExpect(status().isForbidden());
+        mvc.perform(get("/api/v1/admin/reports").with(user("admin@example.com").roles("ADMIN")))
+                .andExpect(status().isOk());
+        mvc.perform(put("/api/v1/admin/reports/1/status").with(user("user@example.com").roles("USER"))
+                        .with(csrf()).contentType(MediaType.APPLICATION_JSON).content("{\"status\":\"RESOLVED\"}"))
+                .andExpect(status().isForbidden());
+        mvc.perform(post("/api/v1/reports").with(user("user@example.com")).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"description\":\"   \"}"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(put("/api/v1/admin/reports/1/status").with(user("admin@example.com").roles("ADMIN"))
+                        .with(csrf()).contentType(MediaType.APPLICATION_JSON).content("{\"status\":\"INVALID\"}"))
+                .andExpect(status().isBadRequest());
     }
 
     @Test
@@ -135,7 +160,7 @@ class AccountIntegrationTests {
         mvc.perform(post("/api/v1/auth/login").with(csrf())
                         .param("email", "alice@example.com").param("password", "incorrect-password"))
                 .andExpect(status().isUnauthorized());
-        accounts.put("legacy@example.com", new UserAccount(99L, "legacy@example.com", null, "Legacy", Instant.now(), Instant.now()));
+        accounts.put("legacy@example.com", new UserAccount(99L, "legacy@example.com", null, "Legacy", "USER", Instant.now(), Instant.now()));
         mvc.perform(post("/api/v1/auth/login").with(csrf())
                         .param("email", "legacy@example.com").param("password", "correct-password"))
                 .andExpect(status().isUnauthorized());

@@ -1,10 +1,11 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { NEARBY_STATIONS_LIMIT, PAGE_SIZE } from './constants/filterOptions'
 import { Pagination } from './components/Pagination'
 import { StationFilters } from './components/StationFilters'
 import { StationMap } from './components/StationMap'
 import { StationTable } from './components/StationTable'
 import { StatusPanel } from './components/StatusPanel'
+import { ReportForm } from './components/ReportForm'
 import { SummaryGrid } from './components/SummaryGrid'
 import { useStations } from './components/hook/Station_api'
 import type { AccountState } from './components/hook/useAccount'
@@ -19,19 +20,45 @@ import {
 } from './utils/stationUtils'
 
 type HomePageProps = {
+  search: string
   onOpenStation: (stationId: string) => void
   accountState: AccountState
 }
 
-export default function HomePage({ onOpenStation, accountState }: HomePageProps) {
+export default function HomePage({ search, onOpenStation, accountState }: HomePageProps) {
+  const params = new URLSearchParams(search)
+  const initialScope = params.get('scope')
+  const initialSort = params.get('sort')
+  const initialPage = Number(params.get('page'))
+  const scrollToRestore = useRef<number | null>(window.history.state?.scrollY ?? null)
   const favoriteIds = useMemo(() => new Set(accountState.favoriteIds), [accountState.favoriteIds])
   const { stations, isLoading, error, reload } = useStations()
-  const [query, setQuery] = useState('')
-  const [brandFilter, setBrandFilter] = useState('')
-  const [municipalityFilter, setMunicipalityFilter] = useState('')
-  const [scopeFilter, setScopeFilter] = useState<ScopeFilter>('nearby')
-  const [fuelSort, setFuelSort] = useState<SortField>('none')
-  const [currentPage, setCurrentPage] = useState(1)
+  const [query, setQuery] = useState(params.get('q') ?? '')
+  const [brandFilter, setBrandFilter] = useState(params.get('brand') ?? '')
+  const [municipalityFilter, setMunicipalityFilter] = useState(params.get('municipality') ?? '')
+  const [scopeFilter, setScopeFilter] = useState<ScopeFilter>(initialScope === 'all' ? 'all' : 'nearby')
+  const [fuelSort, setFuelSort] = useState<SortField>(initialSort === 'gasoline95E5' || initialSort === 'dieselA' ? initialSort : 'none')
+  const [currentPage, setCurrentPage] = useState(Number.isSafeInteger(initialPage) && initialPage > 0 ? initialPage : 1)
+
+  useEffect(() => {
+    const next = new URLSearchParams()
+    if (query) next.set('q', query)
+    if (brandFilter) next.set('brand', brandFilter)
+    if (municipalityFilter) next.set('municipality', municipalityFilter)
+    if (scopeFilter !== 'nearby') next.set('scope', scopeFilter)
+    if (fuelSort !== 'none') next.set('sort', fuelSort)
+    if (currentPage > 1) next.set('page', String(currentPage))
+    const queryString = next.toString()
+    window.history.replaceState(window.history.state, '', queryString ? `/?${queryString}` : '/')
+  }, [query, brandFilter, municipalityFilter, scopeFilter, fuelSort, currentPage])
+
+  useEffect(() => {
+    if (!isLoading && stations.length > 0 && scrollToRestore.current !== null) {
+      window.scrollTo(0, scrollToRestore.current)
+      scrollToRestore.current = null
+      window.history.replaceState({ ...window.history.state, scrollY: null }, '', window.location.href)
+    }
+  }, [isLoading, stations])
 
   const setScopeFallback = useCallback((scope: ScopeFilter) => setScopeFilter(scope), [])
   const userPosition = useUserPosition(setScopeFallback)
@@ -122,6 +149,8 @@ export default function HomePage({ onOpenStation, accountState }: HomePageProps)
         <button className="button button-outline" type="button" aria-pressed={scopeFilter === 'all'}
           onClick={() => updateFilter(setScopeFilter, 'all')}>Mostrar todas las estaciones</button>
       </div>
+
+      {accountState.account && <ReportForm />}
 
       {(isLoading || error) && <StatusPanel message={error || 'Cargando estaciones...'} isError={Boolean(error)} />}
 

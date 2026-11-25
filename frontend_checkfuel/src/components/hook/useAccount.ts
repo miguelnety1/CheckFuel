@@ -4,16 +4,17 @@ export type Account = {
   id: number
   email: string
   displayName: string
+  role: 'USER' | 'ADMIN'
 }
 
-async function checkResponse(response: Response) {
+export async function checkResponse(response: Response) {
   if (!response.ok) {
     const error = await response.json().catch(() => null) as { message?: string } | null
     throw new Error(error?.message || 'No se pudo completar la solicitud')
   }
 }
 
-async function mutate(url: string, method: string, body?: BodyInit, contentType?: string) {
+export async function mutate(url: string, method: string, body?: BodyInit, contentType?: string) {
   const csrfResponse = await fetch('/api/v1/auth/csrf', { credentials: 'same-origin' })
   await checkResponse(csrfResponse)
   const csrf = await csrfResponse.json() as { headerName: string; token: string }

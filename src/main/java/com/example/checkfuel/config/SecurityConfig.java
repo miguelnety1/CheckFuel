@@ -45,7 +45,7 @@ public class SecurityConfig {
             if (account == null || account.passwordHash() == null) {
                 throw new UsernameNotFoundException("Credenciales incorrectas");
             }
-            return User.withUsername(account.email()).password(account.passwordHash()).roles("USER").build();
+            return User.withUsername(account.email()).password(account.passwordHash()).roles(account.role()).build();
         };
     }
 
@@ -64,6 +64,7 @@ public class SecurityConfig {
                 .authorizeHttpRequests(authorize -> authorize
                         .requestMatchers(HttpMethod.GET, "/api/v1/auth/csrf", "/api/v1/stations", "/api/v1/stations/*").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/v1/auth/register", "/api/v1/auth/login").permitAll()
+                        .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
                         .requestMatchers("/api/**").authenticated()
                         .anyRequest().permitAll())
                 .requestCache(cache -> cache.disable())
