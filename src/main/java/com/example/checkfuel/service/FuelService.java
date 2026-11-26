@@ -24,7 +24,7 @@ public class FuelService {
         this.stationMapper = stationMapper;
     }
 
-    public List<Station> getStations() {
+    public synchronized List<Station> getStations() {
 
         if (cacheExpired()) {
             cachedStations = fuelApiClient

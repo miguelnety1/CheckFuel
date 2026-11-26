@@ -6,6 +6,7 @@ import com.example.checkfuel.repository.FavoriteStationRepository;
 import com.example.checkfuel.repository.UserAccountRepository;
 import com.example.checkfuel.service.FuelService;
 import com.example.checkfuel.service.ReportService;
+import com.example.checkfuel.service.PriceHistoryService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -62,6 +63,9 @@ class AccountIntegrationTests {
     @MockitoBean
     private ReportService reports;
 
+    @MockitoBean
+    private PriceHistoryService priceHistory;
+
     private final Map<String, UserAccount> accounts = new HashMap<>();
     private final AtomicLong nextId = new AtomicLong();
 
@@ -82,6 +86,12 @@ class AccountIntegrationTests {
             accounts.put(saved.email(), saved);
             return Mono.just(saved);
         });
+    }
+
+    @Test
+    void priceHistoryIsPublic() throws Exception {
+        mvc.perform(get("/api/v1/stations/123/price-history")).andExpect(status().isOk());
+        verify(priceHistory).findByStation("123");
     }
 
     @Test

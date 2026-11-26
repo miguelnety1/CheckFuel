@@ -57,6 +57,12 @@ El registro no inicia sesión automáticamente en la API; la interfaz realiza el
 
 La verificación del correo y la recuperación de contraseñas por email todavía no están implementadas. No se envían correos ni se acredita que el usuario controle la dirección registrada.
 
+## Histórico y coste de repostaje
+
+La aplicación recopila precios al arrancar y después aproximadamente cada hora. Conserva la última muestra disponible de cada día UTC para las estaciones con precio de gasolina 95 o gasóleo A, durante el día actual y los 29 días UTC anteriores. El detalle muestra la evolución y una tabla con los datos disponibles. Los días sin recopilación quedan vacíos; no se inventan datos anteriores a la instalación. Los datos caducados se eliminan durante la siguiente recopilación, y las consultas nunca devuelven días fuera de ese intervalo. Si la recopilación falla se vuelve a intentar en la siguiente ejecución.
+
+En el listado se pueden introducir hasta 1000 litros y elegir combustible para comparar el coste estimado de cada estación con el precio más bajo de los resultados filtrados, incluidas todas sus páginas. El cálculo multiplica litros por precio por litro y no incluye distancia, descuentos ni cambios de precio posteriores.
+
 ## Desarrollo y comprobaciones
 
 ### Interfaz React

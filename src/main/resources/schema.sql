@@ -45,6 +45,15 @@ CREATE TABLE IF NOT EXISTS reports (
     INDEX idx_reports_created_at (created_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+CREATE TABLE IF NOT EXISTS station_price_history (
+    station_id VARCHAR(32) NOT NULL,
+    observed_day DATE NOT NULL,
+    gasoline95_e5 DECIMAL(8, 3) NULL,
+    diesel_a DECIMAL(8, 3) NULL,
+    PRIMARY KEY (station_id, observed_day),
+    INDEX idx_price_history_day (observed_day)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 CREATE TABLE IF NOT EXISTS favorite_stations (
     id BIGINT NOT NULL AUTO_INCREMENT,
     user_id BIGINT NOT NULL,

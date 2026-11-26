@@ -62,7 +62,7 @@ public class SecurityConfig {
                             event.getResponse().getWriter().write("{\"message\":\"La sesión ha caducado. Inicia sesión de nuevo\"}");
                         }))
                 .authorizeHttpRequests(authorize -> authorize
-                        .requestMatchers(HttpMethod.GET, "/api/v1/auth/csrf", "/api/v1/stations", "/api/v1/stations/*").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/v1/auth/csrf", "/api/v1/stations", "/api/v1/stations/*", "/api/v1/stations/*/price-history").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/v1/auth/register", "/api/v1/auth/login").permitAll()
                         .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
                         .requestMatchers("/api/**").authenticated()

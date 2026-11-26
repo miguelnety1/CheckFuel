@@ -10,7 +10,7 @@ import { SummaryGrid } from './components/SummaryGrid'
 import { useStations } from './components/hook/Station_api'
 import type { AccountState } from './components/hook/useAccount'
 import { useUserPosition } from './components/hook/useUserPosition'
-import type { ScopeFilter, SortField, StationWithDistance } from './components/types/Stations'
+import type { FuelPriceField, ScopeFilter, SortField, StationWithDistance } from './components/types/Stations'
 import {
   calculateDistanceFromUser,
   comparePrices,
@@ -39,6 +39,8 @@ export default function HomePage({ search, onOpenStation, accountState }: HomePa
   const [scopeFilter, setScopeFilter] = useState<ScopeFilter>(initialScope === 'all' ? 'all' : 'nearby')
   const [fuelSort, setFuelSort] = useState<SortField>(initialSort === 'gasoline95E5' || initialSort === 'dieselA' ? initialSort : 'none')
   const [currentPage, setCurrentPage] = useState(Number.isSafeInteger(initialPage) && initialPage > 0 ? initialPage : 1)
+  const [litres, setLitres] = useState('')
+  const [costFuel, setCostFuel] = useState<FuelPriceField>('gasoline95E5')
 
   useEffect(() => {
     const next = new URLSearchParams()
@@ -100,6 +102,12 @@ export default function HomePage({ search, onOpenStation, accountState }: HomePa
   const totalPages = Math.max(1, Math.ceil(filteredStations.length / PAGE_SIZE))
   const safeCurrentPage = Math.min(currentPage, totalPages)
   const pageStations = filteredStations.slice((safeCurrentPage - 1) * PAGE_SIZE, safeCurrentPage * PAGE_SIZE)
+  const litresNumber = Number(litres)
+  const validLitres = litres.trim() !== '' && Number.isFinite(litresNumber) && litresNumber > 0 && litresNumber <= 1000 ? litresNumber : null
+  const cheapestPrice = filteredStations.reduce<number | null>((lowest, station) => {
+    const price = station[costFuel]
+    return typeof price === 'number' && Number.isFinite(price) && price > 0 && (lowest === null || price < lowest) ? price : lowest
+  }, null)
 
   const updateFilter = useCallback(<T,>(setter: (value: T) => void, value: T) => {
     setter(value)
@@ -150,13 +158,28 @@ export default function HomePage({ search, onOpenStation, accountState }: HomePa
           onClick={() => updateFilter(setScopeFilter, 'all')}>Mostrar todas las estaciones</button>
       </div>
 
+      <section className="refuel-controls" aria-label="Calcular coste del repostaje">
+        <label>Litros a repostar
+          <input type="number" min="0.01" max="1000" step="0.01" value={litres} onChange={(event) => setLitres(event.target.value)} placeholder="Ej. 40" />
+        </label>
+        <label>Combustible
+          <select value={costFuel} onChange={(event) => setCostFuel(event.target.value as FuelPriceField)}>
+            <option value="gasoline95E5">Gasolina 95</option>
+            <option value="dieselA">Gasóleo A</option>
+          </select>
+        </label>
+        <span>Compara el coste con la estación más barata de los resultados filtrados.</span>
+        {litres !== '' && validLitres === null && <span role="status">Introduce una cantidad mayor que 0 y hasta 1000 litros.</span>}
+      </section>
+
       {accountState.account && <ReportForm />}
 
       {(isLoading || error) && <StatusPanel message={error || 'Cargando estaciones...'} isError={Boolean(error)} />}
 
       <section className="results-layout">
         <div className="stations-column">
-          <StationTable stations={pageStations} onOpenStation={onOpenStation} accountState={accountState} />
+          <StationTable stations={pageStations} onOpenStation={onOpenStation} accountState={accountState}
+            litres={validLitres} costFuel={costFuel} cheapestPrice={cheapestPrice} />
           <Pagination
             currentPage={safeCurrentPage}
             pageSize={PAGE_SIZE}

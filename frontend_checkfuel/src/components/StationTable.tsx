@@ -1,4 +1,4 @@
-import type { Station } from './types/Stations'
+import type { FuelPriceField, Station } from './types/Stations'
 import { formatPrice } from '../utils/stationUtils'
 import type { AccountState } from './hook/useAccount'
 
@@ -6,9 +6,12 @@ type StationTableProps = {
   stations: Station[]
   onOpenStation: (stationId: string) => void
   accountState: AccountState
+  litres: number | null
+  costFuel: FuelPriceField
+  cheapestPrice: number | null
 }
 
-export function StationTable({ stations, onOpenStation, accountState }: StationTableProps) {
+export function StationTable({ stations, onOpenStation, accountState, litres, costFuel, cheapestPrice }: StationTableProps) {
   return (
     <section className="data-panel">
       <div className="table-responsive">
@@ -25,16 +28,18 @@ export function StationTable({ stations, onOpenStation, accountState }: StationT
                 Gasoleo A
               </th>
               <th scope="col">Horario</th>
+              {litres !== null && <th scope="col">Coste estimado</th>}
             </tr>
           </thead>
           <tbody>
             {stations.length > 0 ? (
               stations.map((station) => (
-                <StationRow key={station.id || `${station.brand}-${station.address}`} station={station} onOpen={onOpenStation} accountState={accountState} />
+                <StationRow key={station.id || `${station.brand}-${station.address}`} station={station} onOpen={onOpenStation} accountState={accountState}
+                  litres={litres} costFuel={costFuel} cheapestPrice={cheapestPrice} />
               ))
             ) : (
               <tr>
-                <td className="empty-cell text-center" colSpan={6}>
+                <td className="empty-cell text-center" colSpan={litres === null ? 6 : 7}>
                   Sin resultados
                 </td>
               </tr>
@@ -46,7 +51,7 @@ export function StationTable({ stations, onOpenStation, accountState }: StationT
   )
 }
 
-function StationRow({ station, onOpen, accountState }: { station: Station; onOpen: (stationId: string) => void; accountState: AccountState }) {
+function StationRow({ station, onOpen, accountState, litres, costFuel, cheapestPrice }: { station: Station; onOpen: (stationId: string) => void; accountState: AccountState; litres: number | null; costFuel: FuelPriceField; cheapestPrice: number | null }) {
   const stationId = station.id || ''
   const isFavorite = accountState.favoriteIds.includes(stationId)
   const favoriteLabel = `${isFavorite ? 'Quitar de' : 'Añadir a'} favoritos: ${station.brand || 'estación'} (${stationId})`
@@ -78,8 +83,16 @@ function StationRow({ station, onOpen, accountState }: { station: Station; onOpe
       <td>{formatPriceBadge(station.gasoline95E5)}</td>
       <td>{formatPriceBadge(station.dieselA)}</td>
       <td>{station.schedule || '-'}</td>
+      {litres !== null && <td><RefuelCost price={station[costFuel]} litres={litres} cheapestPrice={cheapestPrice} /></td>}
     </tr>
   )
+}
+
+function RefuelCost({ price, litres, cheapestPrice }: { price?: number; litres: number; cheapestPrice: number | null }) {
+  if (typeof price !== 'number' || !Number.isFinite(price) || price <= 0 || cheapestPrice === null) return <>-</>
+  const currency = (value: number) => value.toLocaleString('es-ES', { style: 'currency', currency: 'EUR' })
+  const difference = Math.max(0, (price - cheapestPrice) * litres)
+  return <><strong>{currency(price * litres)}</strong><br /><small>{difference < 0.005 ? 'Más barata' : `+${currency(difference)} frente a la más barata`}</small></>
 }
 
 function formatPriceBadge(price?: number) {

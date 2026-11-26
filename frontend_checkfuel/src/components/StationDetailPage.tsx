@@ -5,6 +5,7 @@ import { StatusPanel } from './StatusPanel'
 import { StationLocationMap } from './StationLocationMap'
 import type { AccountState } from './hook/useAccount'
 import { ReportForm } from './ReportForm'
+import { PriceHistory } from './PriceHistory'
 
 type StationDetailPageProps = {
   stationId: string | null
@@ -50,6 +51,7 @@ export function StationDetailPage({ stationId, onBack, accountState }: StationDe
               <StationLocationMap station={station} />
             </section>
           </div>
+          {station.id && <PriceHistory stationId={station.id} />}
           {accountState.account && station.id && <ReportForm stationId={station.id} />}
         </>
       )}

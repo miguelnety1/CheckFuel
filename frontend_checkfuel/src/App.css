@@ -506,6 +506,52 @@
   margin: 20px 0;
 }
 
+.refuel-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 12px;
+  margin: 16px 0;
+}
+
+.refuel-controls label {
+  display: grid;
+  gap: 6px;
+}
+
+.refuel-controls input,
+.refuel-controls select,
+.price-history select {
+  min-height: 40px;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--panel-bg);
+  color: var(--text);
+}
+
+.refuel-controls input {
+  width: 130px;
+}
+
+.price-history {
+  margin-top: 24px;
+}
+
+.price-chart {
+  display: block;
+  width: min(100%, 500px);
+  height: auto;
+  margin: 12px 0;
+  color: var(--text);
+}
+
+.price-history-table th,
+.price-history-table td {
+  padding: 4px 20px 4px 0;
+  text-align: left;
+}
+
 .report-form-container summary {
   cursor: pointer;
 }
