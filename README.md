@@ -61,6 +61,8 @@ La verificación del correo y la recuperación de contraseñas por email todaví
 
 La aplicación recopila precios al arrancar y después aproximadamente cada hora. Conserva la última muestra disponible de cada día UTC para las estaciones con precio de gasolina 95 o gasóleo A, durante el día actual y los 29 días UTC anteriores. El detalle muestra la evolución y una tabla con los datos disponibles. Los días sin recopilación quedan vacíos; no se inventan datos anteriores a la instalación. Los datos caducados se eliminan durante la siguiente recopilación, y las consultas nunca devuelven días fuera de ese intervalo. Si la recopilación falla se vuelve a intentar en la siguiente ejecución.
 
+Las estaciones se guardan en memoria. Tras 30 minutos, la siguiente consulta inicia una actualización en segundo plano y sigue usando la última respuesta válida; si falla, se reintenta tras 60 segundos. Se advierte cuando los datos superan una hora y dejan de servirse tras 24 horas. Los valores se pueden configurar con `fuel.cache.refresh-minutes`, `fuel.cache.retry-seconds`, `fuel.cache.warning-minutes` y `fuel.cache.max-age-hours`. La fecha mostrada es el momento de descarga por CheckFuel, no la fecha en que la estación cambió su precio. La caché se pierde al reiniciar. El histórico usa la fecha de la descarga real y no vuelve a registrar la misma muestra como si fuera nueva.
+
 En el listado se pueden introducir hasta 1000 litros y elegir combustible para comparar el coste estimado de cada estación con el precio más bajo de los resultados filtrados, incluidas todas sus páginas. El cálculo multiplica litros por precio por litro y no incluye distancia, descuentos ni cambios de precio posteriores.
 
 ## Desarrollo y comprobaciones
@@ -84,5 +86,6 @@ El backend requiere JDK 21. Arranca MariaDB con `docker compose up -d mariadb` y
 En Windows utiliza `mvnw.cmd`. El frontend se inicia desde `frontend_checkfuel` con `npm ci` y `npm run dev`; Vite redirige `/api` al backend en el puerto 8080.
 
 - Backend: `./mvnw test`.
+- Las pruebas de MariaDB se omiten por defecto. Para ejecutarlas, configura `SPRING_R2DBC_URL`, `SPRING_R2DBC_USERNAME` y `SPRING_R2DBC_PASSWORD` para una base de datos de pruebas aislada, y activa `CHECKFUEL_SECURITY_TEST_DB=true` o `CHECKFUEL_HISTORY_TEST_DB=true`. Las pruebas crean tablas y datos y pueden eliminar datos antiguos del histórico; no las ejecutes contra una base de datos compartida o de producción.
 - Frontend: `npm run build` y `npm run lint` desde `frontend_checkfuel`.
 - Configuración Docker: `docker compose config --quiet`.

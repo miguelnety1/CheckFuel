@@ -18,14 +18,14 @@ export function StationTable({ stations, onOpenStation, accountState, litres, co
         <table className="station-table">
           <thead>
             <tr>
-              <th scope="col">Rotulo</th>
+              <th scope="col">Estación</th>
               <th scope="col">Municipio</th>
-              <th scope="col">Direccion</th>
+              <th scope="col">Dirección</th>
               <th scope="col" className="price-col">
                 Gasolina 95
               </th>
               <th scope="col" className="price-col">
-                Gasoleo A
+                Gasóleo A
               </th>
               <th scope="col">Horario</th>
               {litres !== null && <th scope="col">Coste estimado</th>}
@@ -58,7 +58,7 @@ function StationRow({ station, onOpen, accountState, litres, costFuel, cheapestP
 
   return (
     <tr className="station-row" onClick={() => stationId && onOpen(stationId)}>
-      <td>
+      <td className="station-identity">
         {accountState.account && stationId && (
           <button
             type="button"
@@ -75,15 +75,15 @@ function StationRow({ station, onOpen, accountState, litres, costFuel, cheapestP
             <span aria-hidden="true">{isFavorite ? '★' : '☆'}</span>
           </button>
         )}
-        <span className="station-brand">{station.brand || 'Sin rotulo'}</span>
+        {stationId ? <button type="button" className="station-brand station-link" onClick={(event) => { event.stopPropagation(); onOpen(stationId) }}>{station.brand || 'Sin rótulo'} <span aria-hidden="true">↗</span></button> : <span className="station-brand">{station.brand || 'Sin rótulo'}</span>}
         <span className="station-id">ID {station.id || '-'}</span>
       </td>
-      <td>{station.municipality || '-'}</td>
-      <td>{station.address || '-'}</td>
-      <td>{formatPriceBadge(station.gasoline95E5)}</td>
-      <td>{formatPriceBadge(station.dieselA)}</td>
-      <td>{station.schedule || '-'}</td>
-      {litres !== null && <td><RefuelCost price={station[costFuel]} litres={litres} cheapestPrice={cheapestPrice} /></td>}
+      <td data-label="Municipio">{station.municipality || '-'}</td>
+      <td data-label="Dirección">{station.address || '-'}</td>
+      <td data-label="Gasolina 95">{formatPriceBadge(station.gasoline95E5)}</td>
+      <td data-label="Gasóleo A">{formatPriceBadge(station.dieselA)}</td>
+      <td data-label="Horario">{station.schedule || '-'}</td>
+      {litres !== null && <td data-label="Coste estimado"><RefuelCost price={station[costFuel]} litres={litres} cheapestPrice={cheapestPrice} /></td>}
     </tr>
   )
 }

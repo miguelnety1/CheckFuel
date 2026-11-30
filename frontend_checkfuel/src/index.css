@@ -6,6 +6,8 @@
   --muted: #627282;
   --accent: #0f766e;
   --accent-soft: #d8f3ef;
+  --surface-subtle: #f6f9f8;
+  --shadow-soft: 0 8px 24px rgb(24 50 45 / 5%);
   color-scheme: light;
 
   color: var(--text);
@@ -26,6 +28,8 @@
   --muted: #b0becd;
   --accent: #75d8ca;
   --accent-soft: #204b47;
+  --surface-subtle: #17232b;
+  --shadow-soft: 0 8px 24px rgb(0 0 0 / 14%);
 }
 
 * {

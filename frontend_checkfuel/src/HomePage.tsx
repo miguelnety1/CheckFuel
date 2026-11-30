@@ -5,6 +5,7 @@ import { StationFilters } from './components/StationFilters'
 import { StationMap } from './components/StationMap'
 import { StationTable } from './components/StationTable'
 import { StatusPanel } from './components/StatusPanel'
+import { StationFreshness } from './components/StationFreshness'
 import { ReportForm } from './components/ReportForm'
 import { SummaryGrid } from './components/SummaryGrid'
 import { useStations } from './components/hook/Station_api'
@@ -32,7 +33,7 @@ export default function HomePage({ search, onOpenStation, accountState }: HomePa
   const initialPage = Number(params.get('page'))
   const scrollToRestore = useRef<number | null>(window.history.state?.scrollY ?? null)
   const favoriteIds = useMemo(() => new Set(accountState.favoriteIds), [accountState.favoriteIds])
-  const { stations, isLoading, error, reload } = useStations()
+  const { stations, isLoading, error, reload, freshness } = useStations()
   const [query, setQuery] = useState(params.get('q') ?? '')
   const [brandFilter, setBrandFilter] = useState(params.get('brand') ?? '')
   const [municipalityFilter, setMunicipalityFilter] = useState(params.get('municipality') ?? '')
@@ -127,17 +128,24 @@ export default function HomePage({ search, onOpenStation, accountState }: HomePa
     <main className="app-shell">
       <section className="topbar">
         <div>
-          <p className="eyebrow">Espana</p>
+          <p className="eyebrow">Precios de combustible · España</p>
           <h1>CheckFuel</h1>
+          <p className="home-intro">Encuentra y compara estaciones cerca de ti.</p>
         </div>
         <button className="button button-dark icon-action" type="button" onClick={reload} disabled={isLoading}>
-          <span aria-hidden="true">Reload</span>
+          <span aria-hidden="true">↻</span>
           <span>{isLoading ? 'Cargando' : 'Recargar'}</span>
         </button>
       </section>
 
+      <StationFreshness freshness={freshness} />
+
       <SummaryGrid stations={filteredStations} />
 
+      <section className="search-panel" aria-labelledby="search-heading">
+      <div className="section-heading">
+        <div><p className="eyebrow">Encuentra tu estación</p><h2 id="search-heading">Búsqueda y filtros</h2></div>
+      </div>
       <StationFilters
         stations={stations}
         query={query}
@@ -157,8 +165,10 @@ export default function HomePage({ search, onOpenStation, accountState }: HomePa
         <button className="button button-outline" type="button" aria-pressed={scopeFilter === 'all'}
           onClick={() => updateFilter(setScopeFilter, 'all')}>Mostrar todas las estaciones</button>
       </div>
+      </section>
 
       <section className="refuel-controls" aria-label="Calcular coste del repostaje">
+        <div className="refuel-heading"><h2>Calcula tu repostaje</h2><p>Compara el coste entre tus resultados.</p></div>
         <label>Litros a repostar
           <input type="number" min="0.01" max="1000" step="0.01" value={litres} onChange={(event) => setLitres(event.target.value)} placeholder="Ej. 40" />
         </label>
@@ -168,7 +178,7 @@ export default function HomePage({ search, onOpenStation, accountState }: HomePa
             <option value="dieselA">Gasóleo A</option>
           </select>
         </label>
-        <span>Compara el coste con la estación más barata de los resultados filtrados.</span>
+        <span>Frente a la estación más barata de los resultados filtrados.</span>
         {litres !== '' && validLitres === null && <span role="status">Introduce una cantidad mayor que 0 y hasta 1000 litros.</span>}
       </section>
 
@@ -178,6 +188,7 @@ export default function HomePage({ search, onOpenStation, accountState }: HomePa
 
       <section className="results-layout">
         <div className="stations-column">
+          <div className="section-heading results-heading"><div><p className="eyebrow">Explora tus opciones</p><h2>Estaciones</h2></div><span>{filteredStations.length} resultados</span></div>
           <StationTable stations={pageStations} onOpenStation={onOpenStation} accountState={accountState}
             litres={validLitres} costFuel={costFuel} cheapestPrice={cheapestPrice} />
           <Pagination
@@ -188,7 +199,10 @@ export default function HomePage({ search, onOpenStation, accountState }: HomePa
           />
         </div>
 
-        <StationMap stations={filteredStations} userPosition={userPosition} onOpenStation={onOpenStation} />
+        <div className="map-column">
+          <div className="section-heading results-heading"><div><p className="eyebrow">Encuentra tu ruta</p><h2>Mapa</h2></div></div>
+          <StationMap stations={filteredStations} userPosition={userPosition} onOpenStation={onOpenStation} />
+        </div>
       </section>
     </main>
   )

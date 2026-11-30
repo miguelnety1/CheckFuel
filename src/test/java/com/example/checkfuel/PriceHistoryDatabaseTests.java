@@ -13,6 +13,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.LocalDate;
+import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.List;
 
@@ -36,13 +37,17 @@ class PriceHistoryDatabaseTests {
                 .bind("id", "history-test").bind("day", today.minusDays(30)).fetch().rowsUpdated().block(Duration.ofSeconds(10));
         database.sql("INSERT INTO station_price_history (station_id, observed_day, gasoline95_e5) VALUES (:id, :day, 1.200)")
                 .bind("id", "history-test").bind("day", today.minusDays(29)).fetch().rowsUpdated().block(Duration.ofSeconds(10));
-        when(stations.getStations()).thenReturn(List.of(station("history-test", "1.500"), station("history-test-2", "1.600")));
+        var yesterday = today.minusDays(1).atStartOfDay().toInstant(ZoneOffset.UTC);
+        when(stations.getSnapshot()).thenReturn(new FuelService.StationSnapshot(List.of(station("history-test", "1.300")), yesterday));
         history.collect();
-        when(stations.getStations()).thenReturn(List.of(station("history-test", "1.700"), station("history-test-2", "1.600")));
+        assertThat(history.findByStation("history-test")).extracting(point -> point.day()).contains(today.minusDays(1));
+        when(stations.getSnapshot()).thenReturn(new FuelService.StationSnapshot(List.of(station("history-test", "1.500"), station("history-test-2", "1.600")), Instant.now()));
+        history.collect();
+        when(stations.getSnapshot()).thenReturn(new FuelService.StationSnapshot(List.of(station("history-test", "1.700"), station("history-test-2", "1.600")), Instant.now().plusMillis(1)));
         history.collect();
 
         var points = history.findByStation("history-test");
-        assertThat(points).hasSize(2);
+        assertThat(points).hasSize(3);
         assertThat(points.getFirst().day()).isEqualTo(today.minusDays(29));
         assertThat(points.getLast().day()).isEqualTo(today);
         assertThat(points.getLast().gasoline95E5()).isEqualByComparingTo("1.700");

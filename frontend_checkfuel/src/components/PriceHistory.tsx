@@ -36,6 +36,7 @@ export function PriceHistory({ stationId }: { stationId: string }) {
 
   return (
     <section className="detail-section price-history">
+      <p className="eyebrow">Histórico de precios</p>
       <h2>Evolución del precio</h2>
       <p>Última muestra de cada día UTC durante los 30 días más recientes. El histórico comienza cuando la aplicación recopila datos.</p>
       <label>Combustible{' '}

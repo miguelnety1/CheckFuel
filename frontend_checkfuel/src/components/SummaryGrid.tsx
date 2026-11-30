@@ -9,8 +9,8 @@ export function SummaryGrid({ stations }: SummaryGridProps) {
   return (
     <section className="summary-grid" aria-label="Resumen">
       <Metric label="Estaciones" value={String(stations.length)} />
-      <Metric label="Gasolina 95" value={formatBestPrice(stations, 'gasoline95E5')} />
-      <Metric label="Gasoleo A" value={formatBestPrice(stations, 'dieselA')} />
+      <Metric label="Mejor precio · Gasolina 95" value={formatBestPrice(stations, 'gasoline95E5')} />
+      <Metric label="Mejor precio · Gasóleo A" value={formatBestPrice(stations, 'dieselA')} />
     </section>
   )
 }

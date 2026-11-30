@@ -14,6 +14,7 @@ import reactor.core.publisher.Mono;
 
 import java.math.BigDecimal;
 import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.List;
@@ -24,6 +25,7 @@ public class PriceHistoryService {
     private final FuelService fuelService;
     private final ConnectionFactory connections;
     private final DatabaseClient database;
+    private Instant lastCollected;
 
     public PriceHistoryService(FuelService fuelService, ConnectionFactory connections, DatabaseClient database) {
         this.fuelService = fuelService;
@@ -34,16 +36,20 @@ public class PriceHistoryService {
     @Scheduled(initialDelayString = "${price-history.initial-delay-ms:10000}", fixedDelayString = "${price-history.interval-ms:3600000}")
     public void collect() {
         try {
-            var day = LocalDate.now(ZoneOffset.UTC);
-            var stations = fuelService.getStations().stream()
+            var snapshot = fuelService.getSnapshot();
+            if (snapshot.fetchedAt().equals(lastCollected)) return;
+            var day = snapshot.fetchedAt().atZone(ZoneOffset.UTC).toLocalDate();
+            var stations = snapshot.stations().stream()
                     .filter(station -> station.id() != null && !station.id().isBlank() && station.id().length() <= 32)
                     .filter(station -> station.gasoline95E5() != null || station.dieselA() != null)
                     .toList();
             database.sql("DELETE FROM station_price_history WHERE observed_day < :cutoff")
-                    .bind("cutoff", day.minusDays(29)).fetch().rowsUpdated().block(Duration.ofSeconds(30));
+                    .bind("cutoff", LocalDate.now(ZoneOffset.UTC).minusDays(29)).fetch().rowsUpdated().block(Duration.ofSeconds(30));
+            if (day.isBefore(LocalDate.now(ZoneOffset.UTC).minusDays(29))) return;
             Flux.fromIterable(stations).buffer(250)
                     .concatMap(batch -> saveBatch(batch, day))
                     .blockLast(Duration.ofMinutes(3));
+            lastCollected = snapshot.fetchedAt();
         } catch (Exception exception) {
             logger.warn("No se pudo actualizar el histórico de precios", exception);
         }

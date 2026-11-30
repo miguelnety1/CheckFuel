@@ -2,6 +2,9 @@ package com.example.checkfuel;
 
 import com.example.checkfuel.model.FavoriteStation;
 import com.example.checkfuel.model.UserAccount;
+import com.example.checkfuel.model.Station;
+import com.example.checkfuel.dto.CreateReportRequest;
+import com.example.checkfuel.model.Report;
 import com.example.checkfuel.repository.FavoriteStationRepository;
 import com.example.checkfuel.repository.UserAccountRepository;
 import com.example.checkfuel.service.FuelService;
@@ -24,6 +27,7 @@ import reactor.core.publisher.Mono;
 import java.time.Instant;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicLong;
 
@@ -32,6 +36,8 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
@@ -40,6 +46,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 
 @SpringBootTest(properties = "spring.sql.init.mode=never")
 @AutoConfigureMockMvc
@@ -89,6 +96,20 @@ class AccountIntegrationTests {
     }
 
     @Test
+    void stationEndpointsExposeSnapshotAge() throws Exception {
+        var station = new Station("123", null, null, null, null, null, null, null, null, null, null, null);
+        var fetchedAt = Instant.now().minusSeconds(7200);
+        when(stations.getSnapshot()).thenReturn(new FuelService.StationSnapshot(List.of(station), fetchedAt));
+        mvc.perform(get("/api/v1/stations"))
+                .andExpect(status().isOk())
+                .andExpect(header().string("X-Stations-Fetched-At", fetchedAt.toString()))
+                .andExpect(header().string("X-Stations-Stale", "true"));
+        mvc.perform(get("/api/v1/stations/123"))
+                .andExpect(status().isOk())
+                .andExpect(header().string("X-Stations-Stale", "true"));
+    }
+
+    @Test
     void priceHistoryIsPublic() throws Exception {
         mvc.perform(get("/api/v1/stations/123/price-history")).andExpect(status().isOk());
         verify(priceHistory).findByStation("123");
@@ -112,6 +133,72 @@ class AccountIntegrationTests {
         mvc.perform(put("/api/v1/admin/reports/1/status").with(user("admin@example.com").roles("ADMIN"))
                         .with(csrf()).contentType(MediaType.APPLICATION_JSON).content("{\"status\":\"INVALID\"}"))
                 .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void registrationCannotAssignAdministratorRole() throws Exception {
+        mvc.perform(post("/api/v1/auth/register").with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"attacker@example.com\",\"password\":\"correct-password\",\"displayName\":\"Attacker\",\"role\":\"ADMIN\"}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.role").value("USER"));
+        assertThat(accounts.get("attacker@example.com").role()).isEqualTo("USER");
+        var session = login("attacker@example.com");
+        mvc.perform(get("/api/v1/admin/reports").session(session)).andExpect(status().isForbidden());
+        verifyNoInteractions(reports);
+    }
+
+    @Test
+    void accountUpdateCannotChangeRoleAndAdministratorKeepsRole() throws Exception {
+        register("alice@example.com");
+        var session = login("alice@example.com");
+        mvc.perform(put("/api/v1/auth/me").session(session).with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"alice@example.com\",\"displayName\":\"Alice\",\"currentPassword\":\"correct-password\",\"role\":\"ADMIN\"}"))
+                .andExpect(status().isNoContent());
+        assertThat(accounts.get("alice@example.com").role()).isEqualTo("USER");
+        var updatedSession = login("alice@example.com");
+        mvc.perform(get("/api/v1/admin/reports").session(updatedSession)).andExpect(status().isForbidden());
+
+        var user = accounts.get("alice@example.com");
+        accounts.put(user.email(), new UserAccount(user.id(), user.email(), user.passwordHash(), user.displayName(), "ADMIN", user.createdAt(), user.updatedAt()));
+        var adminSession = login("alice@example.com");
+        mvc.perform(get("/api/v1/admin/reports").session(adminSession)).andExpect(status().isOk());
+        mvc.perform(put("/api/v1/auth/me").session(adminSession).with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"alice@example.com\",\"displayName\":\"Admin\",\"currentPassword\":\"correct-password\",\"role\":\"USER\"}"))
+                .andExpect(status().isNoContent());
+        assertThat(accounts.get("alice@example.com").role()).isEqualTo("ADMIN");
+    }
+
+    @Test
+    void reportAuthorComesFromSessionAndCannotBeForged() throws Exception {
+        register("alice@example.com");
+        register("bob@example.com");
+        var alice = login("alice@example.com");
+        var created = new Report(1L, 1L, null, "Issue", "PENDING", Instant.now());
+        when(reports.create("alice@example.com", new CreateReportRequest("Issue", null))).thenReturn(created);
+        mvc.perform(post("/api/v1/reports").session(alice).with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"description\":\"Issue\",\"userId\":2,\"email\":\"bob@example.com\",\"status\":\"RESOLVED\"}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.userId").value(1))
+                .andExpect(jsonPath("$.status").value("PENDING"));
+        verify(reports).create("alice@example.com", new CreateReportRequest("Issue", null));
+        verify(reports, never()).create(org.mockito.ArgumentMatchers.eq("bob@example.com"), any());
+    }
+
+    @Test
+    void reportWritesRequireValidCsrfAndAdminRole() throws Exception {
+        var reportBody = "{\"description\":\"Issue\"}";
+        var statusBody = "{\"status\":\"RESOLVED\"}";
+        mvc.perform(post("/api/v1/reports").with(user("alice@example.com")).contentType(MediaType.APPLICATION_JSON).content(reportBody))
+                .andExpect(status().isForbidden());
+        mvc.perform(post("/api/v1/reports").with(user("alice@example.com")).with(csrf().useInvalidToken()).contentType(MediaType.APPLICATION_JSON).content(reportBody))
+                .andExpect(status().isForbidden());
+        mvc.perform(put("/api/v1/admin/reports/1/status").with(user("admin@example.com").roles("ADMIN")).contentType(MediaType.APPLICATION_JSON).content(statusBody))
+                .andExpect(status().isForbidden());
+        mvc.perform(put("/api/v1/admin/reports/1/status").with(user("admin@example.com").roles("ADMIN")).with(csrf().useInvalidToken()).contentType(MediaType.APPLICATION_JSON).content(statusBody))
+                .andExpect(status().isForbidden());
+        mvc.perform(put("/api/v1/admin/reports/1/status").with(user("alice@example.com").roles("USER")).with(csrf()).contentType(MediaType.APPLICATION_JSON).content(statusBody))
+                .andExpect(status().isForbidden());
+        verifyNoInteractions(reports);
     }
 
     @Test
