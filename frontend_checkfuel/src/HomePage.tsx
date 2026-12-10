@@ -188,7 +188,7 @@ export default function HomePage({ search, onOpenStation, accountState }: HomePa
 
       <section className="results-layout">
         <div className="stations-column">
-          <div className="section-heading results-heading"><div><p className="eyebrow">Explora tus opciones</p><h2>Estaciones</h2></div><span>{filteredStations.length} resultados</span></div>
+          <div className="section-heading results-heading" id="station-results"><div><p className="eyebrow">Explora tus opciones</p><h2>Estaciones</h2></div><div className="results-heading-actions"><span>{filteredStations.length} resultados</span><button className="button button-outline mobile-map-link" type="button" onClick={() => document.getElementById('map')?.scrollIntoView()}>Ver mapa</button></div></div>
           <StationTable stations={pageStations} onOpenStation={onOpenStation} accountState={accountState}
             litres={validLitres} costFuel={costFuel} cheapestPrice={cheapestPrice} />
           <Pagination
@@ -201,7 +201,8 @@ export default function HomePage({ search, onOpenStation, accountState }: HomePa
 
         <div className="map-column">
           <div className="section-heading results-heading"><div><p className="eyebrow">Encuentra tu ruta</p><h2>Mapa</h2></div></div>
-          <StationMap stations={filteredStations} userPosition={userPosition} onOpenStation={onOpenStation} />
+          <StationMap stations={filteredStations} allStations={stations} municipality={municipalityFilter}
+            userPosition={userPosition} onOpenStation={onOpenStation} />
         </div>
       </section>
     </main>

@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import type { Station, UserPosition } from './types/Stations'
 import { escapeHtml, formatPrice, formatValue, hasCoordinates } from '../utils/stationUtils'
 
@@ -13,6 +13,7 @@ type LeafletCoordinates = [number, number]
 type LeafletMap = {
   addLayer: (layer: LeafletLayerGroup) => void
   invalidateSize: () => void
+  fitBounds: (coordinates: LeafletCoordinates[], options: { padding: LeafletCoordinates; maxZoom: number }) => LeafletMap
   remove: () => void
   setView: (coordinates: LeafletCoordinates, zoom: number) => LeafletMap
 }
@@ -47,15 +48,22 @@ type LeafletApi = {
 
 type StationMapProps = {
   stations: Station[]
+  allStations: Station[]
+  municipality: string
   userPosition: UserPosition | null
   onOpenStation: (stationId: string) => void
 }
 
-export function StationMap({ stations, userPosition, onOpenStation }: StationMapProps) {
+export function StationMap({ stations, allStations, municipality, userPosition, onOpenStation }: StationMapProps) {
   const mapElementRef = useRef<HTMLDivElement | null>(null)
   const mapRef = useRef<LeafletMap | null>(null)
   const userMarkerRef = useRef<LeafletMarker | null>(null)
   const stationLayerRef = useRef<LeafletLayerGroup | null>(null)
+  const fittedMunicipalityRef = useRef('')
+  const municipalityCoordinates = useMemo(() => municipality
+    ? allStations.filter((station) => station.municipality === municipality && hasCoordinates(station))
+      .map((station): LeafletCoordinates => [Number(station.latitude), Number(station.longitude)])
+    : [], [allStations, municipality])
 
   useEffect(() => {
     if (!mapElementRef.current || !window.L || mapRef.current) {
@@ -92,14 +100,32 @@ export function StationMap({ stations, userPosition, onOpenStation }: StationMap
     }
 
     const coordinates: LeafletCoordinates = [userPosition.latitude, userPosition.longitude]
-    mapRef.current.setView(coordinates, 13)
+    if (!municipality) mapRef.current.setView(coordinates, 13)
 
     if (userMarkerRef.current) {
       userMarkerRef.current.setLatLng(coordinates)
     } else {
       userMarkerRef.current = window.L.marker(coordinates).addTo(mapRef.current)
     }
-  }, [userPosition])
+  }, [userPosition, municipality])
+
+  useEffect(() => {
+    if (!municipality) {
+      fittedMunicipalityRef.current = ''
+      return
+    }
+    if (municipalityCoordinates.length === 0) {
+      fittedMunicipalityRef.current = ''
+      return
+    }
+    if (!mapRef.current || fittedMunicipalityRef.current === municipality) return
+    if (municipalityCoordinates.length === 1) {
+      mapRef.current.setView(municipalityCoordinates[0], 13)
+    } else {
+      mapRef.current.fitBounds(municipalityCoordinates, { padding: [30, 30], maxZoom: 13 })
+    }
+    fittedMunicipalityRef.current = municipality
+  }, [municipality, municipalityCoordinates])
 
   useEffect(() => {
     const leaflet = window.L
@@ -124,7 +150,22 @@ export function StationMap({ stations, userPosition, onOpenStation }: StationMap
     })
   }, [onOpenStation, stations])
 
-  return <div id="map" ref={mapElementRef} aria-label="Mapa de estaciones" />
+  return (
+    <>
+      <div className="map-actions">
+        <button className="button button-outline" type="button" disabled={!userPosition}
+          onClick={() => {
+            if (userPosition) mapRef.current?.setView([userPosition.latitude, userPosition.longitude], 13)
+          }}>
+          Volver a mi ubicación
+        </button>
+      </div>
+      {municipality && allStations.length > 0 && municipalityCoordinates.length === 0 && (
+        <p role="status">No hay coordenadas disponibles para centrar el mapa en este municipio.</p>
+      )}
+      <div id="map" ref={mapElementRef} aria-label="Mapa de estaciones" />
+    </>
+  )
 }
 
 function renderStationPopup(station: Station) {

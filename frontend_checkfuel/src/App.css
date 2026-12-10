@@ -738,6 +738,18 @@
   margin-bottom: 12px;
 }
 
+.results-heading-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.mobile-map-link {
+  display: none;
+}
+
 .data-panel,
 #map,
 .station-location-map,
@@ -1061,5 +1073,142 @@
 
   .station-table .favorite-toggle {
     margin: 0 0 0 8px;
+  }
+}
+
+@media (max-width: 560px) {
+  .app-shell {
+    width: calc(100% - 32px);
+    padding: 16px 0;
+  }
+
+  .account-panel {
+    padding-bottom: 0;
+  }
+
+  .account-panel .account-actions {
+    gap: 8px;
+  }
+
+  .account-panel .account-actions span {
+    flex-basis: 100%;
+  }
+
+  .button {
+    min-height: 44px;
+    white-space: normal;
+    text-align: center;
+  }
+
+  .topbar {
+    flex-direction: row;
+    align-items: flex-start;
+    gap: 12px;
+    margin-bottom: 16px;
+  }
+
+  .topbar h1 {
+    font-size: 2.25rem;
+  }
+
+  .home-intro {
+    line-height: 1.4;
+  }
+
+  .summary-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .metric {
+    min-height: 0;
+    padding: 14px;
+  }
+
+  .metric:first-child {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .metric:first-child .metric-label {
+    margin-bottom: 0;
+  }
+
+  .metric strong {
+    font-size: 1.25rem;
+  }
+
+  .toolbar {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .toolbar .search-field,
+  .toolbar .municipality-filter,
+  .toolbar .filter-select:last-child {
+    grid-column: 1 / -1;
+  }
+
+  .toolbar > select {
+    min-width: 0;
+    text-overflow: ellipsis;
+  }
+
+  .search-panel .map-actions > .button {
+    flex: 1 1 145px;
+  }
+
+  .refuel-controls {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .refuel-heading,
+  .refuel-controls > span {
+    grid-column: 1 / -1;
+  }
+
+  .refuel-controls input,
+  .refuel-controls select {
+    width: 100%;
+    min-width: 0;
+    min-height: 44px;
+  }
+
+  .results-layout {
+    gap: 32px;
+  }
+
+  .results-heading {
+    align-items: center;
+  }
+
+  .results-heading-actions {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 8px;
+  }
+
+  .mobile-map-link {
+    display: inline-flex;
+  }
+
+  .station-table tr {
+    gap: 16px 12px;
+  }
+
+  .station-detail-page .detail-prices .detail-item {
+    padding: 12px;
+  }
+
+  .station-detail-page .detail-prices .detail-value {
+    font-size: 1.25rem;
+  }
+
+  #map {
+    scroll-margin-top: 16px;
   }
 }
