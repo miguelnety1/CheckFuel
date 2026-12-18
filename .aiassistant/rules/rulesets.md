@@ -68,3 +68,6 @@ Use clear and accessible technical language. Prioritize understanding over unnec
 - Provide Windows-compatible commands and file paths.
 - Respect the project's existing build tools, dependency management and environment configuration.
 - Do not modify environment variables, system configuration or development tools without explicit approval.
+
+## 8. Registry
+- Keep track in a word document of all the changes that are done to the project each day. 

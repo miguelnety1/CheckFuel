@@ -12,6 +12,14 @@ Docker Compose levanta dos servicios:
 Las cuentas se gestionan en Spring; no requieren otro contenedor ni un proveedor de identidad externo.
 Las estaciones se consultan en la API de carburantes. La tabla `stations` conserva los identificadores necesarios para los favoritos; sus datos actuales se consultan en la API.
 
+La propiedad `fuel.api.base-url` de `application.properties` define la dirección base de la fuente externa. El backend añade `/EstacionesTerrestres/` para obtener los datos; abrir solamente la dirección base no equivale a consultar ese endpoint.
+
+```text
+https://energia.serviciosmin.gob.es/ServiciosRestCarburantes/PreciosCarburantes/EstacionesTerrestres/
+```
+
+La consulta al servicio externo la realiza Spring, no el navegador ni el proxy de Vite. Si se cambia la configuración, hay que recompilar o reconstruir la imagen y reiniciar la aplicación para que use el nuevo valor.
+
 ## Arranque con Docker
 
 1. Copia `.env.example` a `.env` y configura las contraseñas antes del primer arranque.
@@ -71,6 +79,10 @@ En el listado se pueden introducir hasta 1000 litros y elegir combustible para c
 
 La interfaz de desarrollo se abre en la URL que muestra `npm run dev` (normalmente http://localhost:5173). Al ejecutar Spring directamente desde IntelliJ, el puerto 8080 sirve el HTML anterior; Docker incorpora la interfaz React compilada.
 
+Durante el desarrollo, Vite y Spring son servidores separados: Vite usa normalmente el puerto 5173 y Spring el 8080. El navegador solicita rutas relativas como `/api/v1/stations` al servidor Vite; el proxy configurado en `frontend_checkfuel/vite.config.ts` las reenvía a `http://127.0.0.1:8080`. Como el navegador se comunica con el mismo origen desde el que cargó la interfaz, no es necesario habilitar CORS para estas peticiones y la cookie de sesión se usa en ese mismo origen. Ambos servidores deben estar arrancados; si Spring no escucha en el puerto 8080, Vite devolverá un `502`.
+
+En Docker, Spring sirve tanto el frontend compilado como la API desde el puerto 8080; el servidor de desarrollo y el proxy de Vite no intervienen. En un despliegue con HTTPS, un proxy inverso puede servir el frontend y dirigir `/api` al backend bajo el mismo origen. Si el navegador accede directamente a una API en otro origen, habrá que configurar CORS para el origen permitido y, cuando se utilicen cookies, permitir credenciales y configurar la cookie apropiadamente. En cualquier caso, HTTPS y las opciones de seguridad de la cookie siguen siendo necesarios en producción.
+
 Los controles de cuenta aparecen a la derecha. En el listado, **Restablecer filtros** limpia búsqueda, marca, municipio y ordenación, vuelve a la primera página y restaura las estaciones cercanas cuando hay ubicación disponible. **Mostrar todas las estaciones** cambia el alcance manteniendo los demás filtros y la paginación.
 
 Los ajustes están en `/account.html?view=settings`. El tema claro u oscuro se conserva en este navegador; inicialmente sigue el tema del sistema. Los datos de cuenta permiten cambiar nombre, correo y contraseña verificando la contraseña actual. Guardar cambios cierra todas las sesiones de esa cuenta. La eliminación requiere contraseña y confirmación y borra también los favoritos mediante la relación de la base de datos.
@@ -84,6 +96,8 @@ Ambas operaciones requieren sesión y token CSRF.
 
 El backend requiere JDK 21. Arranca MariaDB con `docker compose up -d mariadb` y configura `SPRING_SQL_INIT_MODE=always` al ejecutar `./mvnw spring-boot:run` para crear o actualizar el esquema.
 En Windows utiliza `mvnw.cmd`. El frontend se inicia desde `frontend_checkfuel` con `npm ci` y `npm run dev`; Vite redirige `/api` al backend en el puerto 8080.
+
+Si Spring muestra `Connection refused` para `localhost:3306`, comprueba que Docker Desktop esté iniciado y ejecuta `docker compose up -d mariadb`; `docker compose ps` permite revisar su estado. Espera a que MariaDB esté `healthy` antes de iniciar Spring. No elimines el volumen de MariaDB para solucionar un problema de conexión.
 
 - Backend: `./mvnw test`.
 - Las pruebas de MariaDB se omiten por defecto. Para ejecutarlas, configura `SPRING_R2DBC_URL`, `SPRING_R2DBC_USERNAME` y `SPRING_R2DBC_PASSWORD` para una base de datos de pruebas aislada, y activa `CHECKFUEL_SECURITY_TEST_DB=true` o `CHECKFUEL_HISTORY_TEST_DB=true`. Las pruebas crean tablas y datos y pueden eliminar datos antiguos del histórico; no las ejecutes contra una base de datos compartida o de producción.
